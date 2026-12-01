@@ -1,0 +1,60 @@
+# Contrato de la API de InteliPro
+
+Base: `http://localhost:3001/api` (en Vite: proxy `/api` hacia `http://localhost:3001`).
+Todas las respuestas son JSON con `ok: true|false`. En error: `{ ok: false, error: "mensaje" }`.
+La sesión va en una cookie httpOnly: en `fetch` usar `credentials: "include"`.
+Los importes van en pesos (MXN) con 2 decimales.
+
+Códigos: 400 datos mal enviados, 401 sin sesión o sesión vencida, 403 sin permiso, 404 no existe, 422 regla de negocio, 429 demasiados intentos.
+
+## Fase 1 (lista)
+| Método y ruta | Entrada | Respuesta |
+|---|---|---|
+| GET /salud | - | `{ ok, baseDeDatos }` |
+| POST /auth/login | `{ email, password }` | `{ ok, usuario }` |
+| POST /auth/logout | - | `{ ok }` |
+| GET /auth/yo | - | `{ ok, usuario }` |
+
+`usuario` = `{ nombre, rol, idTienda, idCliente, idEmpleado, inicio }`
+- `rol`: `cliente`, `vendedor`, `gerente` o `administrativo`.
+- `inicio`: pantalla a la que redirigir (`/catalogo` o `/dashboard`).
+- `idTienda`: tienda del empleado; `null` para clientes.
+
+## Fase 2 (propuesta)
+| Ruta | Respuesta |
+|---|---|
+| GET /categories | `{ ok, categorias: [{ idCategoria, nombre }] }` |
+| GET /tiendas | `{ ok, tiendas: [{ idTienda, nombre, ciudad }] }` |
+| GET /productos?categoria=&buscar=&idTienda=&pagina= | `{ ok, pagina, porPagina, total, productos: [{ idProducto, nombre, descripcion, precio, idCategoria, categoria, imagenUrl, existencia, etiqueta }] }` |
+
+`etiqueta`: `Disponible`, `Últimas piezas` (existencia <= stock mínimo) o `Agotado` (0, no se puede agregar).
+
+## Fase 3 (propuesta)
+POST /ventas (rol cliente)
+```json
+{ "idTienda": 1, "claveEnvio": "uuid-generado-en-el-navegador",
+  "productos": [ { "idProducto": 1, "cantidad": 2 } ],
+  "tarjeta": { "numero": "4242424242424242", "vencimiento": "12/28", "cvv": "123", "titular": "Ana López" } }
+```
+Respuesta 201: `{ ok, comprobante }`
+```json
+{ "idVenta": 30, "folio": "V-000030", "fecha": "ISO", "tienda": "InteliPro León", "cliente": "Ana López Martínez",
+  "pago": { "marca": "Visa", "last4": "4242" },
+  "lineas": [ { "idProducto": 1, "nombre": "…", "cantidad": 2, "precioUnitario": 4500, "subtotal": 9000 } ],
+  "subtotal": 9000, "impuesto": 387, "total": 9387 }
+```
+Error 422: `{ ok:false, tipo: "tarjeta" | "existencia" | "validacion", error }`. Si falla, el carrito no se pierde y no se crea venta.
+- GET /ventas/mias -> `{ ok, ventas: [{ idVenta, folio, fecha, tienda, total }] }`
+- GET /ventas/:folio -> `{ ok, comprobante }` (solo el dueño, o vendedor/gerente de esa tienda, o administrativo)
+
+## Fase 4 (lista)
+Solo `gerente` (su tienda) y `administrativo` (la tienda que elija). Vendedor y cliente reciben 403.
+- GET /estadisticas/anios -> `{ ok, anios: [2024, 2025, 2026, 2027] }`
+- GET /estadisticas?anio=2025&idTienda=1 -> `{ ok, anio, idTienda, nombreTienda, estadistica, meses }`
+  - `idTienda` solo lo respeta el administrativo; el gerente siempre ve la de su sesión.
+  - `estadistica` es `null` si ese año no se ha generado (mostrar "Sin datos" y el botón Generar).
+  - `meses`: siempre 12 elementos `{ mes: 1..12, monto, cantidadVentas }`, calculados de las ventas reales (sirven para la gráfica aunque no se haya generado).
+- POST /estadisticas/generar `{ anio, idTienda? }` -> `{ ok, estadistica }` (gerente: siempre su tienda; administrativo: la que mande)
+
+`estadistica`: `idTienda, nombreTienda, periodo{tipo,inicio,fin}, fechaGeneracion, usuario, montoVentaGlobal, cantidadVentas, promedioVenta, ventaMayor, ventaMenor, porcentajeComision, comisionPorVendedor[{ idEmpleado, nombre, ventas, monto, comision }], comisionVendedores, impuestoPorVenta[{ idVenta, monto, impuesto }], impuestoTotal, productoMasVendido{ idProducto, nombre, unidades }, productoMenosVendido, ventasPorCategoria[{ idCategoria, nombre, monto }]`
+`ventaMayor`, `ventaMenor`, `productoMasVendido`, `productoMenosVendido` no existen si el año no tiene ventas.
