@@ -6,6 +6,8 @@ const { crearAuth } = require("./auth");
 const { crearCatalogo } = require("./catalogo");
 const { crearVentas } = require("./ventasRutas");
 const { crearEstadisticas } = require("./estadisticasRutas");
+const { crearDashboard } = require("./dashboardRutas");
+
 
 function crearApp(bd = obtenerBd) {
   const app = express();
@@ -23,14 +25,15 @@ function crearApp(bd = obtenerBd) {
     }
   });
 
-    app.use("/api/auth", crearAuth(bd));
-    app.use("/api", crearCatalogo(bd));
-    app.use("/api", crearVentas(bd));
-    app.use("/api", crearEstadisticas(bd));
+  app.use("/api/auth", crearAuth(bd));
+  app.use("/api", crearCatalogo(bd));
+  app.use("/api", crearVentas(bd));
+  app.use("/api", crearEstadisticas(bd));
+  app.use("/api", crearDashboard(bd));
 
   app.use("/api", (req, res) => res.status(404).json({ ok: false, error: "Ruta no encontrada" }));
   app.use((err, req, res, next) => {
-        if (err.type === "entity.parse.failed") return res.status(400).json({ ok: false, error: "El cuerpo de la petición no es un JSON válido" });
+    if (err.type === "entity.parse.failed") return res.status(400).json({ ok: false, error: "El cuerpo de la petición no es un JSON válido" });
     console.error("Error:", err.message);
     res.status(500).json({ ok: false, error: "Error interno del servidor" });
   });

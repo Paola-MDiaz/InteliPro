@@ -58,3 +58,30 @@ Solo `gerente` (su tienda) y `administrativo` (la tienda que elija). Vendedor y 
 
 `estadistica`: `idTienda, nombreTienda, periodo{tipo,inicio,fin}, fechaGeneracion, usuario, montoVentaGlobal, cantidadVentas, promedioVenta, ventaMayor, ventaMenor, porcentajeComision, comisionPorVendedor[{ idEmpleado, nombre, ventas, monto, comision }], comisionVendedores, impuestoPorVenta[{ idVenta, monto, impuesto }], impuestoTotal, productoMasVendido{ idProducto, nombre, unidades }, productoMenosVendido, ventasPorCategoria[{ idCategoria, nombre, monto }]`
 `ventaMayor`, `ventaMenor`, `productoMasVendido`, `productoMenosVendido` no existen si el año no tiene ventas.
+
+## Fase 5: Dashboard con filtros y vistas por rol (lista)
+`GET /dashboard?anio=2025&trimestre=2&idCategoria=3&idTienda=2&idEmpleado=5&idFormaPago=1`
+Todos los roles. Solo `anio` es obligatorio (2024 a 2027); los demás filtros son opcionales y se pueden combinar. El servidor aplica el alcance según el rol, sin importar lo que mande el navegador:
+
+| Rol | Alcance | Filtros que respeta |
+|---|---|---|
+| administrativo | todas las tiendas | los 6 |
+| gerente | solo su tienda | año, trimestre, categoría, vendedor y método de pago (`idTienda` se ignora) |
+| vendedor | solo sus ventas | año, trimestre, categoría y método de pago (`idTienda` e `idEmpleado` se ignoran) |
+| cliente | solo sus compras | año, trimestre, categoría, sucursal y método de pago (`idEmpleado` se ignora) |
+
+Respuesta `{ ok, rol, alcance, filtros, habilitados, opciones, kpis, ... }`:
+- `alcance`: `global`, `tienda`, `vendedor` o `cliente`.
+- `filtros`: los filtros que realmente se aplicaron.
+- `habilitados`: `{ anio, trimestre, categoria, sucursal, vendedor, metodoPago }` en true/false. Usarlo para bloquear (disabled) los filtros que ese rol no puede cambiar.
+- `opciones`: listas para llenar los 6 selectores: `anios`, `trimestres`, `categorias[{idCategoria,nombre}]`, `sucursales[{idTienda,nombre}]`, `vendedores[{idEmpleado,nombre,idTienda}]`, `metodosPago[{idFormaPago,nombre}]`. Ya vienen recortadas según el rol.
+- `kpis`: `{ montoTotal, cantidadVentas, ticketPromedio, impuestoTotal, comisionTotal }` (`comisionTotal` es `null` para el cliente).
+- `ventaMayor`, `ventaMenor`, `productoMasVendido`, `productoMenosVendido`: `null` si no hay ventas.
+- `porMes`: siempre 12 elementos `{ mes, monto, cantidadVentas }`.
+- `porCategoria[{ idCategoria, nombre, monto, unidades }]`, `porSucursal[{ idTienda, nombre, monto, cantidadVentas }]`, `porMetodoPago[{ idFormaPago, nombre, monto, cantidadVentas }]`, `topProductos[{ idProducto, nombre, unidades, monto }]` (5).
+- `comisiones[{ idEmpleado, nombre, idTienda, ventas, monto, porcentaje, comision }]` (vacío para el cliente).
+- `impuestoPorVenta[{ idVenta, monto, impuesto }]` (desglose del 4.3 %, últimas 200).
+
+Cuando se filtra por categoría, los montos son solo de las líneas de esa categoría.
+Un año sin ventas (por ejemplo 2026) responde con ceros y `null`, no con error: el dashboard se muestra vacío.
+Este endpoint calcula en vivo con consultas de agregación; el botón "Generar" (`POST /estadisticas/generar`) sigue guardando la estadística de la Unidad 2.
