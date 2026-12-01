@@ -85,3 +85,18 @@ Respuesta `{ ok, rol, alcance, filtros, habilitados, opciones, kpis, ... }`:
 Cuando se filtra por categoría, los montos son solo de las líneas de esa categoría.
 Un año sin ventas (por ejemplo 2026) responde con ceros y `null`, no con error: el dashboard se muestra vacío.
 Este endpoint calcula en vivo con consultas de agregación; el botón "Generar" (`POST /estadisticas/generar`) sigue guardando la estadística de la Unidad 2.
+
+## Fase 6. Pago con PayPal (sandbox)
+
+Flujo con el botón de PayPal (SDK de JS, `intent=capture`, `currency=MXN`):
+
+1. `POST /api/pagos/paypal/orden` — body `{ idTienda, claveEnvio, productos:[{idProducto,cantidad}] }` (rol cliente).
+   Respuesta: `{ ok, orderId, total, montoPaypal }`. El servidor calcula el total con los precios de MongoDB.
+   En el botón: `createOrder: () => fetch(...).then(r => r.json()).then(d => d.orderId)`.
+2. Cuando el cliente aprueba (`onApprove`), el front llama a `POST /api/ventas` con el mismo cuerpo, **sin `tarjeta`** y con `paypalOrderId: data.orderID`.
+   El servidor captura el pago, verifica monto y moneda, registra la venta y devuelve el comprobante (`pago.marca = "PayPal"`).
+   Si la venta falla (p. ej. sin existencia) el pago se reembolsa automáticamente.
+3. Errores: 422 `tipo:"paypal"` (pago no completado o monto distinto), 503 si faltan las llaves en el servidor.
+4. El pago con `tarjeta` simulada sigue funcionando como respaldo.
+
+Para el SDK, el Client ID (público) lo necesita el front: `https://www.paypal.com/sdk/js?client-id=<CLIENT_ID>&currency=MXN`. Nunca el Secret.

@@ -3,6 +3,7 @@ const { requiereSesion, requiereAccion } = require("./auth");
 const { validarTarjeta } = require("./validarTarjeta");
 const { registrarVenta } = require("./ventas");
 const { puede } = require("./permisos");
+const paypal = require("./paypal");
 
 const ID_FORMA_PAGO_TARJETA = 2;
 const MAX_PRODUCTOS = 30;
@@ -69,8 +70,37 @@ function validarCuerpo(cuerpo) {
   return null;
 }
 
+async function calcularTotal(bd, productos) {
+  const cantidades = new Map();
+  for (const p of productos) cantidades.set(p.idProducto, (cantidades.get(p.idProducto) || 0) + p.cantidad);
+  const existentes = await bd.collection("producto").find({ idProducto: { $in: [...cantidades.keys()] } }).toArray();
+  let subtotalC = 0;
+  for (const p of existentes) subtotalC += centavos(p.precio) * cantidades.get(p.idProducto);
+  const impuestoC = impuestoEnCentavos(subtotalC);
+  return { subtotalC, impuestoC, totalC: subtotalC + impuestoC };
+}
+
+// Monto que se cobra en PayPal. Si PAYPAL_MONTO_SIMBOLICO está definido (p. ej. 2), se cobra ese monto simbólico.
+function montoPaypal(totalC) {
+  const s = Number(process.env.PAYPAL_MONTO_SIMBOLICO);
+  return s > 0 ? s : pesos(totalC);
+}
+
 function crearVentas(obtenerBd) {
   const router = express.Router();
+
+  router.post("/pagos/paypal/orden", requiereSesion(obtenerBd), requiereAccion("venta:crear"), async (req, res, next) => {
+    try {
+      if (!paypal.configurado()) return res.status(503).json({ ok: false, error: "PayPal no está configurado en el servidor" });
+      const falla = validarCuerpo({ ...req.body, claveEnvio: req.body && req.body.claveEnvio });
+      if (falla) return res.status(400).json({ ok: false, error: falla });
+      const bd = await obtenerBd();
+      const { totalC } = await calcularTotal(bd, req.body.productos);
+      const monto = montoPaypal(totalC);
+      const orden = await paypal.crearOrden(monto, req.body.claveEnvio);
+      res.json({ ok: true, orderId: orden.id, total: pesos(totalC), montoPaypal: monto });
+    } catch (e) { next(e); }
+  });
 
   router.post("/ventas", requiereSesion(obtenerBd), requiereAccion("venta:crear"), async (req, res, next) => {
     try {
@@ -79,28 +109,34 @@ function crearVentas(obtenerBd) {
       if (!Number.isInteger(req.usuario.idCliente)) {
         return res.status(403).json({ ok: false, error: "Tu cuenta no está ligada a un cliente" });
       }
-      const { idTienda, claveEnvio, productos, tarjeta } = req.body;
+      const { idTienda, claveEnvio, productos, tarjeta, paypalOrderId } = req.body;
       const bd = await obtenerBd();
       await asegurarIndice(bd);
 
       const previa = await bd.collection("venta").findOne({ claveEnvio, idCliente: req.usuario.idCliente });
       if (previa) return res.json({ ok: true, repetida: true, comprobante: await armarComprobante(bd, previa) });
 
-      const pago = validarTarjeta(tarjeta);
-      if (!pago.ok) return res.status(422).json({ ok: false, tipo: "tarjeta", error: pago.error });
-
-      const cantidades = new Map();
-      for (const p of productos) cantidades.set(p.idProducto, (cantidades.get(p.idProducto) || 0) + p.cantidad);
-      const existentes = await bd.collection("producto").find({ idProducto: { $in: [...cantidades.keys()] } }).toArray();
-      let subtotalC = 0;
-      for (const p of existentes) subtotalC += centavos(p.precio) * cantidades.get(p.idProducto);
-      const impuestoC = impuestoEnCentavos(subtotalC);
+      const { subtotalC, impuestoC, totalC } = await calcularTotal(bd, productos);
+      let pago, captura = null;
+      if (paypalOrderId !== undefined) {
+        if (typeof paypalOrderId !== "string" || !paypal.configurado()) return res.status(400).json({ ok: false, error: "Pago con PayPal no válido" });
+        captura = await paypal.capturarOrden(paypalOrderId);
+        if (!captura.ok) return res.status(422).json({ ok: false, tipo: "paypal", error: "PayPal no completó el pago" + (captura.error ? ": " + captura.error : "") });
+        if (captura.moneda !== "MXN" || Math.abs(captura.monto - montoPaypal(totalC)) > 0.001) {
+          await paypal.reembolsar(captura.captureId);
+          return res.status(422).json({ ok: false, tipo: "paypal", error: "El monto pagado no coincide con la compra; se reembolsó" });
+        }
+        pago = { ok: true, marca: "PayPal", last4: null };
+      } else {
+        pago = validarTarjeta(tarjeta);
+        if (!pago.ok) return res.status(422).json({ ok: false, tipo: "tarjeta", error: pago.error });
+      }
 
       const extra = {
         claveEnvio,
         impuesto: pesos(impuestoC),
         total: pesos(subtotalC + impuestoC),
-        pago: { marca: pago.marca, last4: pago.last4, estado: "Aprobado" }
+        pago: { marca: pago.marca, last4: pago.last4, estado: "Aprobado", ...(captura ? { paypalCaptureId: captura.captureId, montoCobrado: captura.monto } : {}) }
       };
 
       let r;
@@ -110,6 +146,7 @@ function crearVentas(obtenerBd) {
           productos: productos.map(p => ({ idProducto: p.idProducto, cantidad: p.cantidad })), extra
         }, { cliente: bd.client });
       } catch (e) {
+        if (captura) await paypal.reembolsar(captura.captureId);
         if (e && e.code === 11000) {
           const repetida = await bd.collection("venta").findOne({ claveEnvio, idCliente: req.usuario.idCliente });
           if (repetida) return res.json({ ok: true, repetida: true, comprobante: await armarComprobante(bd, repetida) });
@@ -118,6 +155,7 @@ function crearVentas(obtenerBd) {
       }
 
       if (!r.ok) {
+        if (captura) await paypal.reembolsar(captura.captureId);
         const existencia = r.errores.some(m => m.startsWith("Existencia insuficiente"));
         return res.status(422).json({ ok: false, tipo: existencia ? "existencia" : "validacion", error: r.errores.join(". ") });
       }
