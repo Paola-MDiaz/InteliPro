@@ -1,10 +1,8 @@
-import { useEffect, useState } from 'react';
-import { BrowserRouter, Routes, Route, Navigate } from 'react-router-dom';
-import { api } from './api';
-import { ProveedorCarrito } from './estado/carrito';
+import { useState } from 'react';
+import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
+import { ProveedorCarrito, useCarrito } from './estado/carrito';
+import LogoInteliPro from './componentes/LogoInteliPro';
 import Login from './paginas/Login';
-import Menu from './componentes/Menu';
-import RutaProtegida from './componentes/RutaProtegida';
 import Catalogo from './paginas/Catalogo';
 import Carrito from './paginas/Carrito';
 import Pago from './paginas/Pago';
@@ -12,107 +10,175 @@ import Comprobante from './paginas/Comprobante';
 import MisCompras from './paginas/MisCompras';
 import Dashboard from './paginas/Dashboard';
 
-export default function App() {
-    const [sesion, setSesion] = useState(null);
-    const [verificando, setVerificando] = useState(true);
+function RutaPorRol({ sesion, rolesPermitidos, children }) {
+    if (!sesion) return <Navigate to="/login" replace />;
+    if (rolesPermitidos && !rolesPermitidos.includes(sesion.rol)) {
+        return <Navigate to="/dashboard" replace />;
+    }
+    return children;
+}
 
-    useEffect(() => {
-        api('/auth/yo')
-            .then((datos) => setSesion(datos.usuario || datos))
-            .catch(() => setSesion(null))
-            .finally(() => setVerificando(false));
-    }, []);
+function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
+    const { totalArticulos, notificacion, setNotificacion } = useCarrito();
 
-    if (verificando) {
+    if (!sesion) {
         return (
-            <div className="login-wrapper">
-                <div className="login-card" style={{ textAlign: 'center' }}>
-                    <p>Cargando sesión de InteliPro...</p>
-                </div>
-            </div>
+            <Routes>
+                <Route path="/login" element={<Login onLoginExitoso={setSesion} />} />
+                <Route path="*" element={<Navigate to="/login" replace />} />
+            </Routes>
         );
     }
 
     return (
-        <ProveedorCarrito>
-            <BrowserRouter>
-                {sesion && <Menu sesion={sesion} onLogout={() => setSesion(null)} />}
+        <div className="app-shell">
+            {notificacion && (
+                <div className="toast-notificacion" role="status">
+                    <div>
+                        <strong>{notificacion.titulo}</strong>
+                        <div style={{ fontSize: '0.8rem', opacity: 0.92 }}>{notificacion.detalle}</div>
+                    </div>
+                    <button
+                        type="button"
+                        onClick={() => setNotificacion(null)}
+                        style={{ background: 'transparent', border: 'none', color: '#fff', cursor: 'pointer', fontWeight: 700 }}
+                    >
+                        ✕
+                    </button>
+                </div>
+            )}
+
+            <header className="topbar">
+                <div className="topbar-left">
+                    <div className="brand-title">
+                        <LogoInteliPro size={34} />
+                        <span>InteliPro</span>
+                    </div>
+
+                    <nav className="nav-links">
+                        {(sesion.rol === 'cliente' || sesion.rol === 'vendedor') && (
+                            <>
+                                <NavLink to="/catalogo" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                                    {sesion.rol === 'vendedor' ? 'Catálogo POS' : 'Catálogo'}
+                                </NavLink>
+                                <NavLink to="/carrito" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                                    {sesion.rol === 'vendedor' ? `Venta actual (${totalArticulos})` : `Carrito (${totalArticulos})`}
+                                </NavLink>
+                            </>
+                        )}
+
+                        {sesion.rol === 'cliente' && (
+                            <NavLink to="/mis-compras" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                                Mis compras
+                            </NavLink>
+                        )}
+
+                        <NavLink to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                            {sesion.rol === 'cliente' ? 'Mi resumen' : 'Estadísticas'}
+                        </NavLink>
+                    </nav>
+                </div>
+
+                <div className="topbar-right">
+                    <span className="user-badge">
+                        {sesion.nombre || sesion.usuario}
+                        <span className="role-tag">{sesion.rol}</span>
+                    </span>
+                    <button type="button" className="btn-logout" onClick={cerrarSesion}>
+                        Salir
+                    </button>
+                </div>
+            </header>
+
+            <main className="main-container">
                 <Routes>
-                    <Route
-                        path="/login"
-                        element={
-                            sesion ? (
-                                <Navigate to={sesion.inicio || '/catalogo'} replace />
-                            ) : (
-                                <Login onLoginExitoso={setSesion} />
-                            )
-                        }
-                    />
                     <Route
                         path="/catalogo"
                         element={
-                            <RutaProtegida sesion={sesion} rutaRequerida="/catalogo">
-                                <main className="main-container">
-                                    <Catalogo />
-                                </main>
-                            </RutaProtegida>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor']}>
+                                <Catalogo />
+                            </RutaPorRol>
                         }
                     />
                     <Route
                         path="/carrito"
                         element={
-                            <RutaProtegida sesion={sesion} rutaRequerida="/carrito">
-                                <main className="main-container">
-                                    <Carrito />
-                                </main>
-                            </RutaProtegida>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor']}>
+                                <Carrito sesion={sesion} />
+                            </RutaPorRol>
                         }
                     />
                     <Route
                         path="/pago"
                         element={
-                            <RutaProtegida sesion={sesion} rutaRequerida="/pago">
-                                <main className="main-container">
-                                    <Pago />
-                                </main>
-                            </RutaProtegida>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor']}>
+                                <Pago sesion={sesion} />
+                            </RutaPorRol>
                         }
                     />
                     <Route
                         path="/comprobante"
                         element={
-                            <RutaProtegida sesion={sesion} rutaRequerida="/comprobante">
-                                <main className="main-container">
-                                    <Comprobante />
-                                </main>
-                            </RutaProtegida>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor']}>
+                                <Comprobante />
+                            </RutaPorRol>
                         }
                     />
                     <Route
                         path="/mis-compras"
                         element={
-                            <RutaProtegida sesion={sesion} rutaRequerida="/mis-compras">
-                                <main className="main-container">
-                                    <MisCompras />
-                                </main>
-                            </RutaProtegida>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente']}>
+                                <MisCompras />
+                            </RutaPorRol>
                         }
                     />
                     <Route
                         path="/dashboard"
                         element={
-                            <RutaProtegida sesion={sesion} rutaRequerida="/dashboard">
-                                <main className="main-container">
-                                    <Dashboard sesion={sesion} />
-                                </main>
-                            </RutaProtegida>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor', 'gerente', 'administrativo']}>
+                                <Dashboard sesion={sesion} />
+                            </RutaPorRol>
                         }
                     />
                     <Route
                         path="*"
-                        element={<Navigate to={sesion ? sesion.inicio || '/catalogo' : '/login'} replace />}
+                        element={
+                            <Navigate
+                                to={sesion.rol === 'gerente' || sesion.rol === 'administrativo' ? '/dashboard' : '/catalogo'}
+                                replace
+                            />
+                        }
                     />
                 </Routes>
+            </main>
+        </div>
+    );
+}
+
+export default function App() {
+    const [sesion, setSesion] = useState(() => {
+        try {
+            const guardada = sessionStorage.getItem('intelipro_sesion');
+            return guardada ? JSON.parse(guardada) : null;
+        } catch {
+            return null;
+        }
+    });
+
+    const manejarLogin = (datosUsuario) => {
+        setSesion(datosUsuario);
+        sessionStorage.setItem('intelipro_sesion', JSON.stringify(datosUsuario));
+    };
+
+    const cerrarSesion = () => {
+        setSesion(null);
+        sessionStorage.removeItem('intelipro_sesion');
+    };
+
+    return (
+        <ProveedorCarrito>
+            <BrowserRouter>
+                <ContenidoApp sesion={sesion} cerrarSesion={cerrarSesion} setSesion={manejarLogin} />
             </BrowserRouter>
         </ProveedorCarrito>
     );

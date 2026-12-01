@@ -1,57 +1,113 @@
 import { useState } from 'react';
 import { useNavigate } from 'react-router-dom';
-import { api, MODO_PRUEBA } from '../api';
+import { api } from '../api';
+import LogoInteliPro from '../componentes/LogoInteliPro';
+
+const ACCESOS_RAPIDOS = [
+    {
+        etiqueta: 'Cliente',
+        datosSesion: {
+            usuario: 'cliente_demo',
+            nombre: 'Cliente Prueba',
+            rol: 'cliente',
+            correo: 'correo.prueba@intelipro.mx',
+            inicio: '/catalogo',
+        },
+    },
+    {
+        etiqueta: 'Vendedor',
+        datosSesion: {
+            usuario: 'vendedor_02',
+            nombre: 'Vendedor Sucursal',
+            rol: 'vendedor',
+            idTienda: 'T1',
+            inicio: '/catalogo',
+        },
+    },
+    {
+        etiqueta: 'Gerente',
+        datosSesion: {
+            usuario: 'gerente_t1',
+            nombre: 'Gerente Sucursal T1',
+            rol: 'gerente',
+            idTienda: 'T1',
+            inicio: '/dashboard',
+        },
+    },
+    {
+        etiqueta: 'Admin',
+        datosSesion: {
+            usuario: 'admin_13',
+            nombre: 'Administrador Global',
+            rol: 'administrativo',
+            inicio: '/dashboard',
+        },
+    },
+];
 
 export default function Login({ onLoginExitoso }) {
     const [usuario, setUsuario] = useState('');
     const [contrasena, setContrasena] = useState('');
-    const [mostrarPass, setMostrarPass] = useState(false);
+    const [mostrarContrasena, setMostrarContrasena] = useState(false);
     const [error, setError] = useState('');
     const [cargando, setCargando] = useState(false);
     const navigate = useNavigate();
 
-    const entrarConUsuario = async (user, pass) => {
+    const manejarSubmit = async (e) => {
+        e.preventDefault();
         setError('');
-        setCargando(true);
+
+        if (!usuario.trim() || !contrasena.trim()) {
+            setError('Por favor ingresa tu usuario y contraseña para continuar.');
+            return;
+        }
+
         try {
-            const datos = await api('/auth/login', {
+            setCargando(true);
+            const respuesta = await api('/auth/login', {
                 method: 'POST',
-                body: JSON.stringify({ usuario: user, contrasena: pass }),
+                body: JSON.stringify({ usuario: usuario.trim(), contrasena }),
             });
-            onLoginExitoso(datos.usuario || datos);
-            navigate(datos.inicio || datos.usuario?.inicio || '/catalogo', { replace: true });
+
+            const datosUsuario = respuesta?.usuario || respuesta;
+            if (!datosUsuario || !datosUsuario.rol) {
+                throw new Error('La respuesta del servidor no contiene un rol válido.');
+            }
+
+            onLoginExitoso?.(datosUsuario);
+            navigate(datosUsuario.inicio || '/catalogo', { replace: true });
         } catch (err) {
-            setError(err.message);
+            setError(err.message || 'No se pudo iniciar sesión.');
         } finally {
             setCargando(false);
         }
     };
 
-    const manejarSubmit = (e) => {
-        e.preventDefault();
-        entrarConUsuario(usuario, contrasena);
+    const entrarAccesoRapido = (perfil) => {
+        setError('');
+        onLoginExitoso?.(perfil.datosSesion);
+        navigate(perfil.datosSesion.inicio, { replace: true });
     };
 
     return (
         <div className="login-wrapper">
             <div className="login-card">
                 <div className="login-brand">
-                    <div className="login-logo">IP</div>
+                    <LogoInteliPro size={54} />
                     <h1>InteliPro</h1>
-                    <p>Sistema de Gestión Inteligente de Cadena de Tiendas</p>
+                    <p>Sistema Comercial y Gestión Multi-Sucursal</p>
                 </div>
 
-                <form onSubmit={manejarSubmit}>
+                <form onSubmit={manejarSubmit} noValidate>
                     <div className="form-group">
                         <label htmlFor="usuario">Usuario o correo electrónico</label>
                         <input
                             id="usuario"
                             type="text"
                             className="form-control"
-                            placeholder="*****@correo.com"
+                            placeholder="Ej. cliente_demo, vendedor_02, gerente_t1"
                             value={usuario}
                             onChange={(e) => setUsuario(e.target.value)}
-                            required
                         />
                     </div>
 
@@ -60,59 +116,51 @@ export default function Login({ onLoginExitoso }) {
                         <div className="input-wrapper">
                             <input
                                 id="contrasena"
-                                type={mostrarPass ? 'text' : 'password'}
+                                type={mostrarContrasena ? 'text' : 'password'}
                                 className="form-control"
-                                placeholder="••••••••"
+                                placeholder="Ingresa tu contraseña"
                                 value={contrasena}
                                 onChange={(e) => setContrasena(e.target.value)}
-                                required
                             />
                             <button
                                 type="button"
                                 className="btn-toggle-pass"
-                                onClick={() => setMostrarPass(!mostrarPass)}
+                                onClick={() => setMostrarContrasena((prev) => !prev)}
                             >
-                                {mostrarPass ? 'Ocultar' : 'Ver'}
+                                {mostrarContrasena ? 'Ocultar' : 'Ver'}
                             </button>
                         </div>
                     </div>
 
                     {error && (
-                        <div className="alert-error" role="alert">
-                            <span>⚠️</span>
-                            <span>{error}</span>
+                        <div className="alert-warning-soft" role="alert">
+                            {error}
                         </div>
                     )}
 
-                    <button type="submit" className="btn-primary" disabled={cargando}>
-                        {cargando ? 'Verificando credenciales...' : 'Iniciar sesión'}
+                    <button type="submit" className="btn-login-guinda" disabled={cargando}>
+                        {cargando ? 'Ingresando...' : 'Iniciar sesión'}
                     </button>
                 </form>
 
-                {MODO_PRUEBA && (
-                    <div style={{ marginTop: '1.25rem', paddingTop: '1rem', borderTop: '1px dashed #cbd5e1' }}>
-                        <p style={{ fontSize: '0.75rem', color: '#64748b', marginBottom: '0.5rem', textAlign: 'center' }}>
-                            Acceso rápido (Modo prueba sin servidor):
-                        </p>
-                        <div style={{ display: 'grid', gridTemplateColumns: '1fr 1fr', gap: '0.5rem' }}>
-                            <button type="button" className="nav-link" style={{ border: '1px solid #e2e8f0' }} onClick={() => entrarConUsuario('cliente', '1234')}>
-                                Entrar como Cliente
+                <div className="login-demo-box">
+                    <p className="login-demo-titulo">Acceso rápido de prueba por rol:</p>
+                    <div className="login-demo-grid">
+                        {ACCESOS_RAPIDOS.map((perfil) => (
+                            <button
+                                key={perfil.etiqueta}
+                                type="button"
+                                className="btn-demo-rol"
+                                onClick={() => entrarAccesoRapido(perfil)}
+                            >
+                                {perfil.etiqueta}
                             </button>
-                            <button type="button" className="nav-link" style={{ border: '1px solid #e2e8f0' }} onClick={() => entrarConUsuario('vendedor', '1234')}>
-                                Entrar como Vendedor
-                            </button>
-                            <button type="button" className="nav-link" style={{ border: '1px solid #e2e8f0' }} onClick={() => entrarConUsuario('gerente', '1234')}>
-                                Entrar como Gerente
-                            </button>
-                            <button type="button" className="nav-link" style={{ border: '1px solid #e2e8f0' }} onClick={() => entrarConUsuario('admin', '1234')}>
-                                Entrar como Admin
-                            </button>
-                        </div>
+                        ))}
                     </div>
-                )}
+                </div>
 
                 <div className="login-footer">
-
+                    Acceso autorizado · MongoDB Atlas Cloud
                 </div>
             </div>
         </div>

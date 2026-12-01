@@ -1,0 +1,742 @@
+{
+  "categorias": [
+    {
+      "idCategoria": 1,
+      "nombre": "Celulares"
+    },
+    {
+      "idCategoria": 2,
+      "nombre": "Computadoras"
+    },
+    {
+      "idCategoria": 3,
+      "nombre": "Audio"
+    },
+    {
+      "idCategoria": 4,
+      "nombre": "Accesorios"
+    },
+    {
+      "idCategoria": 5,
+      "nombre": "Electrodomésticos"
+    },
+    {
+      "idCategoria": 6,
+      "nombre": "Juegos"
+    },
+    {
+      "idCategoria": 7,
+      "nombre": "Hogar y Muebles"
+    },
+    {
+      "idCategoria": 8,
+      "nombre": "Relojes y Joyería"
+    },
+    {
+      "idCategoria": 9,
+      "nombre": "Temporada"
+    }
+  ],
+  "tiendas": [
+    {
+      "id": "T1",
+      "nombre": "Tienda 1 - Sucursal Centro",
+      "ciudad": "Dolores Hidalgo, Gto. 37800",
+      "direccion": "Av. Sur #115, Zona Centro",
+      "distancia": "1.2 km · Más cercana",
+      "horario": "Lun a Dom 9:00 a 21:00 hrs"
+    },
+    {
+      "id": "T2",
+      "nombre": "Tienda 2 - Sucursal Norte",
+      "ciudad": "Dolores Hidalgo, Gto. 37800",
+      "direccion": "Av. Norte #410, Col. Lindavista",
+      "distancia": "3.8 km",
+      "horario": "Lun a Dom 9:00 a 21:00 hrs"
+    },
+    {
+      "id": "T3",
+      "nombre": "Tienda 3 - Sucursal Sur",
+      "ciudad": "San Miguel de Allende, Gto. 37700",
+      "direccion": "Blvd. de la Conspiración #302",
+      "distancia": "38 km",
+      "horario": "Lun a Dom 10:00 a 21:30 hrs"
+    },
+    {
+      "id": "T4",
+      "nombre": "Tienda 4 - Sucursal Bajío",
+      "ciudad": "Querétaro, Qro. 76000",
+      "direccion": "Prol. Bernardo Quintana #4100",
+      "distancia": "65 km",
+      "horario": "Lun a Dom 10:00 a 21:30 hrs"
+    }
+  ],
+  "productos": [
+    {
+      "idProducto": 1,
+      "nombre": "Samsung Galaxy A15",
+      "marca": "Samsung",
+      "idCategoria": 1,
+      "categoria": "Celulares",
+      "descripcion": "Pantalla Super AMOLED de 6.5 pulgadas FHD+ a 90Hz, 128 GB de almacenamiento, 6 GB RAM y cámara triple de 50 MP.",
+      "especificaciones": [ "128 GB ROM", "6 GB RAM", "Batería 5000 mAh" ],
+      "precio": 4500,
+      "precioAnterior": 5200,
+      "descuento": 13,
+      "etiquetaPromo": "Rebaja",
+      "soloPickup": false,
+      "stockMinimo": 10,
+      "existencia": 25,
+      "existenciasPorTienda": {
+        "T1": 10,
+        "T2": 8,
+        "T3": 4,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/1.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 2,
+      "nombre": "Xiaomi Redmi Note 13 Pro",
+      "marca": "Xiaomi",
+      "idCategoria": 1,
+      "categoria": "Celulares",
+      "descripcion": "Pantalla AMOLED de 6.67 pulgadas a 120Hz, 256 GB de almacenamiento, cámara principal de 200 MP con OIS y carga turbo.",
+      "especificaciones": [ "256 GB ROM", "8 GB RAM", "Cámara 200 MP" ],
+      "precio": 8500,
+      "soloPickup": false,
+      "stockMinimo": 8,
+      "existencia": 12,
+      "existenciasPorTienda": {
+        "T1": 5,
+        "T2": 4,
+        "T3": 2,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/2.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 3,
+      "nombre": "Lenovo IdeaPad Slim 5 14\"",
+      "marca": "Lenovo",
+      "idCategoria": 2,
+      "categoria": "Computadoras",
+      "descripcion": "Laptop ultradelgada de aluminio con procesador AMD Ryzen 7, 16 GB RAM DDR5, SSD NVMe de 512 GB y pantalla FHD IPS.",
+      "especificaciones": [ "Ryzen 7", "16 GB RAM", "SSD 512 GB" ],
+      "precio": 15000,
+      "precioAnterior": 17500,
+      "descuento": 14,
+      "etiquetaPromo": "Promoción",
+      "soloPickup": false,
+      "stockMinimo": 5,
+      "existencia": 3,
+      "existenciasPorTienda": {
+        "T1": 2,
+        "T2": 1,
+        "T3": 0,
+        "T4": 0
+      },
+      "imagenUrl": "/productos/3.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 4,
+      "nombre": "HP Pavilion 15",
+      "marca": "HP",
+      "idCategoria": 2,
+      "categoria": "Computadoras",
+      "descripcion": "Notebook de 15.6 pulgadas Full HD con procesador Intel Core i5, 8 GB RAM, SSD de 256 GB y teclado numérico.",
+      "especificaciones": [ "Core i5", "8 GB RAM", "SSD 256 GB" ],
+      "precio": 9000,
+      "soloPickup": false,
+      "stockMinimo": 6,
+      "existencia": 9,
+      "existenciasPorTienda": {
+        "T1": 3,
+        "T2": 3,
+        "T3": 2,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/4.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 5,
+      "nombre": "Sony WH-CH520",
+      "marca": "Sony",
+      "idCategoria": 3,
+      "categoria": "Audio",
+      "descripcion": "Audífonos inalámbricos on-ear con Bluetooth multipunto, tecnología DSEE, micrófono integrado y hasta 50 horas de batería.",
+      "especificaciones": [ "Bluetooth 5.2", "50h batería", "Carga rápida" ],
+      "precio": 800,
+      "precioAnterior": 1099,
+      "descuento": 27,
+      "etiquetaPromo": "Rebaja",
+      "soloPickup": false,
+      "stockMinimo": 20,
+      "existencia": 40,
+      "existenciasPorTienda": {
+        "T1": 15,
+        "T2": 10,
+        "T3": 8,
+        "T4": 7
+      },
+      "imagenUrl": "/productos/5.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 6,
+      "nombre": "JBL Flip Essential 2",
+      "marca": "JBL",
+      "idCategoria": 3,
+      "categoria": "Audio",
+      "descripcion": "Bocina portátil Bluetooth con sonido JBL Original Pro, certificación sumergible IPX7 y hasta 10 horas de reproducción.",
+      "especificaciones": [ "20W RMS", "Resistente IPX7", "10h batería" ],
+      "precio": 1200,
+      "soloPickup": false,
+      "stockMinimo": 15,
+      "existencia": 0,
+      "existenciasPorTienda": {
+        "T1": 0,
+        "T2": 0,
+        "T3": 0,
+        "T4": 0
+      },
+      "imagenUrl": "/productos/6.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 7,
+      "nombre": "Cable UGREEN USB-C a USB-C 1m",
+      "marca": "UGREEN",
+      "idCategoria": 4,
+      "categoria": "Accesorios",
+      "descripcion": "Cable trenzado de nylon reforzado compatible con carga rápida Power Delivery de 60W y transferencia de datos a 480 Mbps.",
+      "especificaciones": [ "1 metro", "Carga 60W PD", "Nylon trenzado" ],
+      "precio": 150,
+      "soloPickup": false,
+      "stockMinimo": 40,
+      "existencia": 80,
+      "existenciasPorTienda": {
+        "T1": 30,
+        "T2": 20,
+        "T3": 15,
+        "T4": 15
+      },
+      "imagenUrl": "/productos/7.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 8,
+      "nombre": "Funda Spigen Rugged Armor",
+      "marca": "Spigen",
+      "idCategoria": 4,
+      "categoria": "Accesorios",
+      "descripcion": "Carcasa protectora de TPU flexible con tecnología Air Cushion en esquinas y textura mate antideslizante.",
+      "especificaciones": [ "TPU flexible", "Air Cushion", "Acabado mate" ],
+      "precio": 200,
+      "soloPickup": false,
+      "stockMinimo": 40,
+      "existencia": 60,
+      "existenciasPorTienda": {
+        "T1": 20,
+        "T2": 15,
+        "T3": 15,
+        "T4": 10
+      },
+      "imagenUrl": "/productos/8.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 9,
+      "nombre": "Logitech M185 Inalámbrico",
+      "marca": "Logitech",
+      "idCategoria": 4,
+      "categoria": "Accesorios",
+      "descripcion": "Mouse óptico ambidiestro de 1000 DPI con nano receptor USB plug-and-play de 2.4 GHz y batería de hasta 12 meses.",
+      "especificaciones": [ "1000 DPI", "2.4 GHz USB", "12 meses pila" ],
+      "precio": 350,
+      "soloPickup": false,
+      "stockMinimo": 25,
+      "existencia": 30,
+      "existenciasPorTienda": {
+        "T1": 12,
+        "T2": 8,
+        "T3": 5,
+        "T4": 5
+      },
+      "imagenUrl": "/productos/9.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 10,
+      "nombre": "Licuadora Oster Clásica 1.5L",
+      "marca": "Oster",
+      "idCategoria": 5,
+      "categoria": "Electrodomésticos",
+      "descripcion": "Vaso de vidrio refractorio Boroclass de 1.5 litros con motor de 600W, acople metálico All-Metal Drive y cuchilla picahielo.",
+      "especificaciones": [ "Vaso 1.5L vidrio", "600W", "Acople metálico" ],
+      "precio": 900,
+      "precioAnterior": 1150,
+      "descuento": 22,
+      "etiquetaPromo": "Rebaja",
+      "soloPickup": false,
+      "stockMinimo": 10,
+      "existencia": 14,
+      "existenciasPorTienda": {
+        "T1": 5,
+        "T2": 4,
+        "T3": 3,
+        "T4": 2
+      },
+      "imagenUrl": "/productos/10.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 11,
+      "nombre": "Cafetera Hamilton Beach 12 Tazas",
+      "marca": "Hamilton Beach",
+      "idCategoria": 5,
+      "categoria": "Electrodomésticos",
+      "descripcion": "Cafetera programable con reloj digital de 24 horas, selector de intensidad de colado, pausa automática y placa antiadherente.",
+      "especificaciones": [ "12 tazas", "Programable 24h", "Pausa al servir" ],
+      "precio": 1100,
+      "soloPickup": false,
+      "stockMinimo": 8,
+      "existencia": 8,
+      "existenciasPorTienda": {
+        "T1": 3,
+        "T2": 2,
+        "T3": 2,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/11.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 12,
+      "nombre": "Teclado Mecánico Redragon Kumara K552",
+      "marca": "Redragon",
+      "idCategoria": 4,
+      "categoria": "Accesorios",
+      "descripcion": "Teclado gamer compacto TKL sin pad numérico con switches mecánicos Outemu Blue, retroiluminación LED y base reforzada.",
+      "especificaciones": [ "Formato TKL", "Switches Blue", "Retroiluminado" ],
+      "precio": 1000,
+      "soloPickup": false,
+      "stockMinimo": 15,
+      "existencia": 4,
+      "existenciasPorTienda": {
+        "T1": 2,
+        "T2": 1,
+        "T3": 1,
+        "T4": 0
+      },
+      "imagenUrl": "/productos/12.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 13,
+      "nombre": "Huawei Watch Fit 2",
+      "marca": "Huawei",
+      "idCategoria": 8,
+      "categoria": "Relojes y Joyería",
+      "descripcion": "Smartwatch con pantalla AMOLED FullView de 1.74 pulgadas, llamadas por Bluetooth, monitoreo SpO2 y resistencia 5 ATM.",
+      "especificaciones": [ "AMOLED 1.74\"", "Llamadas BT", "Batería 10 días" ],
+      "precio": 1800,
+      "precioAnterior": 2299,
+      "descuento": 22,
+      "etiquetaPromo": "Promoción",
+      "soloPickup": false,
+      "stockMinimo": 6,
+      "existencia": 7,
+      "existenciasPorTienda": {
+        "T1": 3,
+        "T2": 2,
+        "T3": 1,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/13.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 15,
+      "nombre": "Motorola Moto G24",
+      "marca": "Motorola",
+      "idCategoria": 1,
+      "categoria": "Celulares",
+      "descripcion": "Smartphone con pantalla HD+ de 6.6 pulgadas a 90Hz, sonido Dolby Atmos, 128 GB internos y batería de 5000 mAh.",
+      "especificaciones": [ "128 GB ROM", "Dolby Atmos", "Batería 5000 mAh" ],
+      "precio": 3200,
+      "soloPickup": false,
+      "stockMinimo": 10,
+      "existencia": 20,
+      "existenciasPorTienda": {
+        "T1": 8,
+        "T2": 5,
+        "T3": 4,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/15.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 16,
+      "nombre": "Samsung Galaxy Tab A9+ 11\"",
+      "marca": "Samsung",
+      "idCategoria": 2,
+      "categoria": "Computadoras",
+      "descripcion": "Tableta con pantalla de 11 pulgadas a 90Hz, cuatro altavoces Dolby Atmos, procesador Snapdragon 695 y 64 GB expandibles.",
+      "especificaciones": [ "Pantalla 11\" 90Hz", "4 altavoces", "Snapdragon 695" ],
+      "precio": 5500,
+      "soloPickup": false,
+      "stockMinimo": 6,
+      "existencia": 20,
+      "existenciasPorTienda": {
+        "T1": 7,
+        "T2": 6,
+        "T3": 4,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/16.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 17,
+      "nombre": "LG Soundbar S40T 2.1",
+      "marca": "LG",
+      "idCategoria": 3,
+      "categoria": "Audio",
+      "descripcion": "Barra de sonido de 300W con subwoofer inalámbrico, AI Sound Pro, conexión HDMI ARC, entrada óptica y Bluetooth 5.3.",
+      "especificaciones": [ "300W potencia", "Subwoofer", "HDMI ARC / BT" ],
+      "precio": 2400,
+      "soloPickup": true,
+      "stockMinimo": 8,
+      "existencia": 20,
+      "existenciasPorTienda": {
+        "T1": 6,
+        "T2": 6,
+        "T3": 4,
+        "T4": 4
+      },
+      "imagenUrl": "/productos/17.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 18,
+      "nombre": "Cargador Anker Nano 3 30W",
+      "marca": "Anker",
+      "idCategoria": 4,
+      "categoria": "Accesorios",
+      "descripcion": "Cubo cargador ultracompacto con tecnología GaN II y puerto USB-C Power Delivery de 30W con control de temperatura ActiveShield.",
+      "especificaciones": [ "30W USB-C PD", "Tecnología GaN", "Clavija plegable" ],
+      "precio": 450,
+      "soloPickup": false,
+      "stockMinimo": 30,
+      "existencia": 20,
+      "existenciasPorTienda": {
+        "T1": 8,
+        "T2": 5,
+        "T3": 4,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/18.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 19,
+      "nombre": "Freidora de Aire Ninja AF101 3.8L",
+      "marca": "Ninja",
+      "idCategoria": 5,
+      "categoria": "Electrodomésticos",
+      "descripcion": "Freidora de aire de 1550W con canasta cerámica antiadherente de 3.8 litros y 4 funciones: freír, asar, recalentar y deshidratar.",
+      "especificaciones": [ "Capacidad 3.8L", "4 programas", "Canasta cerámica" ],
+      "precio": 1800,
+      "precioAnterior": 2400,
+      "descuento": 25,
+      "etiquetaPromo": "Promoción",
+      "soloPickup": false,
+      "stockMinimo": 8,
+      "existencia": 20,
+      "existenciasPorTienda": {
+        "T1": 7,
+        "T2": 5,
+        "T3": 5,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/19.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 20,
+      "nombre": "Nintendo Switch OLED 64GB",
+      "marca": "Nintendo",
+      "idCategoria": 6,
+      "categoria": "Juegos",
+      "descripcion": "Consola híbrida con pantalla OLED vibrante de 7 pulgadas, soporte ancho ajustable, puerto LAN en la base y 64 GB internos.",
+      "especificaciones": [ "Pantalla OLED 7\"", "64 GB internos", "Joy-Con incluidos" ],
+      "precio": 6899,
+      "precioAnterior": 7999,
+      "descuento": 14,
+      "etiquetaPromo": "Promoción",
+      "soloPickup": false,
+      "stockMinimo": 5,
+      "existencia": 11,
+      "existenciasPorTienda": {
+        "T1": 4,
+        "T2": 3,
+        "T3": 2,
+        "T4": 2
+      },
+      "imagenUrl": "/productos/20.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 21,
+      "nombre": "Control DualSense PS5 Blanco",
+      "marca": "Sony",
+      "idCategoria": 6,
+      "categoria": "Juegos",
+      "descripcion": "Control inalámbrico para PlayStation 5 y PC con retroalimentación háptica, gatillos adaptativos y micrófono integrado.",
+      "especificaciones": [ "Háptico", "USB-C / Bluetooth", "Compatible PS5/PC" ],
+      "precio": 1499,
+      "soloPickup": false,
+      "stockMinimo": 10,
+      "existencia": 18,
+      "existenciasPorTienda": {
+        "T1": 6,
+        "T2": 5,
+        "T3": 4,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/21.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 22,
+      "nombre": "Silla Ergonómica de Oficina Mesh",
+      "marca": "Ergonomix",
+      "idCategoria": 7,
+      "categoria": "Hogar y Muebles",
+      "descripcion": "Silla ejecutiva con respaldo de malla transpirable, soporte lumbar ajustable, descansabrazos abatibles y pistón hidráulico.",
+      "especificaciones": [ "Malla transpirable", "Soporte lumbar", "Soporta 130 kg" ],
+      "precio": 3450,
+      "soloPickup": true,
+      "stockMinimo": 4,
+      "existencia": 6,
+      "existenciasPorTienda": {
+        "T1": 2,
+        "T2": 2,
+        "T3": 1,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/22.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 23,
+      "nombre": "Lámpara de Escritorio LED Minimalista",
+      "marca": "Philips",
+      "idCategoria": 7,
+      "categoria": "Hogar y Muebles",
+      "descripcion": "Lámpara articulada de aluminio con 3 temperaturas de color (cálida, neutra y fría), control táctil de brillo y puerto USB.",
+      "especificaciones": [ "3 tonos de luz", "Control táctil", "Brazo articulado" ],
+      "precio": 780,
+      "soloPickup": false,
+      "stockMinimo": 12,
+      "existencia": 15,
+      "existenciasPorTienda": {
+        "T1": 5,
+        "T2": 4,
+        "T3": 3,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/23.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 24,
+      "nombre": "Reloj Casio Vintage A168WA Plateado",
+      "marca": "Casio",
+      "idCategoria": 8,
+      "categoria": "Relojes y Joyería",
+      "descripcion": "Reloj digital clásico con extensible de acero inoxidable, luz de fondo electroluminiscente, cronómetro y alarma diaria.",
+      "especificaciones": [ "Acero inoxidable", "Luz EL", "Batería 7 años" ],
+      "precio": 950,
+      "soloPickup": false,
+      "stockMinimo": 10,
+      "existencia": 19,
+      "existenciasPorTienda": {
+        "T1": 7,
+        "T2": 5,
+        "T3": 4,
+        "T4": 3
+      },
+      "imagenUrl": "/productos/24.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 25,
+      "nombre": "Árbol Navideño Nevado 1.90m con Luces LED",
+      "marca": "Naviplastic",
+      "idCategoria": 9,
+      "categoria": "Temporada",
+      "descripcion": "Pino artificial frondoso de 1.90 metros de altura con acabado nevado, base metálica plegable y serie de 300 luces LED cálidas.",
+      "especificaciones": [ "Altura 1.90 m", "300 luces LED", "Base metálica" ],
+      "precio": 2190,
+      "precioAnterior": 2890,
+      "descuento": 24,
+      "etiquetaPromo": "Temporada",
+      "soloPickup": true,
+      "stockMinimo": 5,
+      "existencia": 9,
+      "existenciasPorTienda": {
+        "T1": 4,
+        "T2": 3,
+        "T3": 1,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/25.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 26,
+      "nombre": "iPhone 15 128GB Negro",
+      "marca": "Apple",
+      "idCategoria": 1,
+      "categoria": "Celulares",
+      "descripcion": "Pantalla Super Retina XDR de 6.1 pulgadas con Dynamic Island, chip A16 Bionic, cámara gran angular de 48 MP y puerto USB-C.",
+      "especificaciones": [ "128 GB ROM", "Chip A16 Bionic", "Cámara 48 MP" ],
+      "precio": 16499,
+      "soloPickup": false,
+      "stockMinimo": 4,
+      "existencia": 10,
+      "existenciasPorTienda": {
+        "T1": 4,
+        "T2": 3,
+        "T3": 2,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/26.jpg",
+      "nuevo": true
+    },
+    {
+      "idProducto": 27,
+      "nombre": "Monitor Gamer LG UltraGear 27\" 180Hz",
+      "marca": "LG",
+      "idCategoria": 2,
+      "categoria": "Computadoras",
+      "descripcion": "Panel IPS de 27 pulgadas Full HD con tasa de refresco de 180Hz, tiempo de respuesta 1ms GtG y compatibilidad NVIDIA G-Sync.",
+      "especificaciones": [ "27\" IPS 180Hz", "1ms GtG", "HDR10 / FreeSync" ],
+      "precio": 4299,
+      "precioAnterior": 4999,
+      "descuento": 14,
+      "etiquetaPromo": "Rebaja",
+      "soloPickup": false,
+      "stockMinimo": 5,
+      "existencia": 12,
+      "existenciasPorTienda": {
+        "T1": 4,
+        "T2": 4,
+        "T3": 2,
+        "T4": 2
+      },
+      "imagenUrl": "/productos/27.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 28,
+      "nombre": "Xbox Series S 512GB Blanco",
+      "marca": "Microsoft",
+      "idCategoria": 6,
+      "categoria": "Juegos",
+      "descripcion": "Consola totalmente digital de nueva generación con SSD personalizado de 512 GB, juegos a hasta 120 FPS y control inalámbrico.",
+      "especificaciones": [ "512 GB NVMe", "Hasta 120 FPS", "Control incluido" ],
+      "precio": 5999,
+      "precioAnterior": 6999,
+      "descuento": 14,
+      "etiquetaPromo": "Promoción",
+      "soloPickup": false,
+      "stockMinimo": 6,
+      "existencia": 14,
+      "existenciasPorTienda": {
+        "T1": 5,
+        "T2": 4,
+        "T3": 3,
+        "T4": 2
+      },
+      "imagenUrl": "/productos/28.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 29,
+      "nombre": "Horno de Microondas Panasonic 1.1 Pies",
+      "marca": "Panasonic",
+      "idCategoria": 5,
+      "categoria": "Electrodomésticos",
+      "descripcion": "Microondas de acero inoxidable con 10 niveles de potencia, descongelamiento automático por peso y bloqueo de seguridad infantil.",
+      "especificaciones": [ "Capacidad 1.1 ft³", "1000W", "Acero inoxidable" ],
+      "precio": 2350,
+      "soloPickup": false,
+      "stockMinimo": 5,
+      "existencia": 10,
+      "existenciasPorTienda": {
+        "T1": 4,
+        "T2": 3,
+        "T3": 2,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/29.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 30,
+      "nombre": "Escritorio Ejecutivo Minimalista 120cm",
+      "marca": "Madesa",
+      "idCategoria": 7,
+      "categoria": "Hogar y Muebles",
+      "descripcion": "Mesa de trabajo de 120x60 cm con cubierta de melanina resistente a rayaduras, estructura metálica negra y niveladores de piso.",
+      "especificaciones": [ "120 x 60 cm", "Estructura acero", "Fácil armado" ],
+      "precio": 1950,
+      "precioAnterior": 2450,
+      "descuento": 20,
+      "etiquetaPromo": "Rebaja",
+      "soloPickup": true,
+      "stockMinimo": 4,
+      "existencia": 8,
+      "existenciasPorTienda": {
+        "T1": 3,
+        "T2": 2,
+        "T3": 2,
+        "T4": 1
+      },
+      "imagenUrl": "/productos/30.jpg",
+      "nuevo": false
+    },
+    {
+      "idProducto": 31,
+      "nombre": "Serie Luces Cascada LED 300 Focos Exterior",
+      "marca": "Naviplastic",
+      "idCategoria": 9,
+      "categoria": "Temporada",
+      "descripcion": "Cortina luminosa de 6 metros con 8 secuencias de iluminación, cable transparente y resistencia a intemperie para decoración navideña.",
+      "especificaciones": [ "6 metros largo", "300 LEDs", "8 modos de luz" ],
+      "precio": 420,
+      "precioAnterior": 550,
+      "descuento": 24,
+      "etiquetaPromo": "Temporada",
+      "soloPickup": false,
+      "stockMinimo": 15,
+      "existencia": 32,
+      "existenciasPorTienda": {
+        "T1": 12,
+        "T2": 8,
+        "T3": 6,
+        "T4": 6
+      },
+      "imagenUrl": "/productos/31.jpg",
+      "nuevo": true
+    }
+  ]
+}

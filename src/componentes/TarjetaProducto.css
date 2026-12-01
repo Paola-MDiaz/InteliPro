@@ -1,0 +1,145 @@
+.tarjeta {
+    background: #ffffff;
+    border: 1px solid #e5e7eb;
+    border-radius: 12px;
+    padding: 12px;
+    display: flex;
+    flex-direction: column;
+    box-shadow: 0 1px 2px rgba(0, 0, 0, 0.04);
+    transition: transform 0.15s ease, box-shadow 0.15s ease;
+}
+
+    .tarjeta:hover {
+        transform: translateY(-2px);
+        box-shadow: 0 6px 14px rgba(0, 0, 0, 0.07);
+    }
+
+.tarjeta__imagen {
+    width: 100%;
+    height: 185px;
+    object-fit: cover;
+    border-radius: 8px;
+    background-color: #f3f4f6;
+    margin-bottom: 12px;
+}
+
+.tarjeta__cuerpo {
+    display: flex;
+    flex-direction: column;
+    flex: 1;
+    align-items: flex-start;
+}
+
+.tarjeta__categoria {
+    font-size: 0.7rem;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: #6b7280;
+    margin-bottom: 4px;
+}
+
+.tarjeta__nombre {
+    font-size: 0.95rem;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 6px 0;
+    line-height: 1.3;
+}
+
+.tarjeta__precio {
+    font-size: 0.98rem;
+    font-weight: 700;
+    color: #111827;
+    margin: 0 0 8px 0;
+}
+
+.tarjeta__estado {
+    display: inline-block;
+    font-size: 0.72rem;
+    font-weight: 600;
+    padding: 3px 9px;
+    border-radius: 6px;
+    margin-bottom: 14px;
+}
+
+.tarjeta__estado--disponible {
+    background-color: #dcfce7;
+    color: #15803d;
+}
+
+.tarjeta__estado--pocas {
+    background-color: #fef3c7;
+    color: #b45309;
+}
+
+.tarjeta__estado--agotado {
+    background-color: #fee2e2;
+    color: #b91c1c;
+}
+
+.tarjeta__boton {
+    margin-top: auto;
+    width: 100%;
+    padding: 9px 12px;
+    border: none;
+    border-radius: 8px;
+    background-color: #72143e;
+    color: #ffffff;
+    font-size: 0.85rem;
+    font-weight: 600;
+    cursor: pointer;
+    transition: background-color 0.15s ease;
+}
+
+    .tarjeta__boton:hover:not(:disabled) {
+        background-color: #580f30;
+    }
+
+    .tarjeta__boton:disabled {
+        background-color: #d1d5db;
+        color: #ffffff;
+        cursor: not-allowed;
+    }
+
+/* Botones de filtro superior */
+.filtros-categorias {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
+    margin-bottom: 18px;
+}
+
+.filtro-btn {
+    padding: 6px 14px;
+    border-radius: 6px;
+    border: 1px solid #d1d5db;
+    background-color: #ffffff;
+    color: #374151;
+    font-size: 0.85rem;
+    font-weight: 500;
+    cursor: pointer;
+}
+
+    .filtro-btn:hover:not(:disabled) {
+        background-color: #f9fafb;
+    }
+
+    .filtro-btn:disabled {
+        background-color: #f3f4f6;
+        color: #9ca3af;
+        border-color: #e5e7eb;
+        cursor: default;
+    }
+
+.filtro-btn--nuevo {
+    border-color: #1e3a8a;
+    color: #1e3a8a;
+    font-weight: 600;
+}
+
+    .filtro-btn--nuevo:disabled {
+        background-color: #1e3a8a;
+        color: #ffffff;
+        border-color: #1e3a8a;
+    }
