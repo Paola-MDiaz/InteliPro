@@ -1,4 +1,4 @@
-import { useMemo, useState } from 'react';
+import { useEffect, useState } from 'react';
 import {
     BarChart,
     Bar,
@@ -8,129 +8,121 @@ import {
     ResponsiveContainer,
     CartesianGrid,
 } from 'recharts';
-import { useCarrito } from '../estado/carrito';
+import { api } from '../api';
 
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
-
-const VENTAS_BASE = [
-    { id: 'V-101', anio: '2025', periodo: 'Q1', categoria: 'Celulares', sucursal: 'T1', sucursalNombre: 'Tienda 1 - Sucursal Centro', vendedor: 'vendedor_02', cliente: 'cliente_demo', metodo: 'Tarjeta', monto: 17500 },
-    { id: 'V-102', anio: '2025', periodo: 'Q1', categoria: 'Computadoras', sucursal: 'T2', sucursalNombre: 'Tienda 2 - Sucursal Norte', vendedor: 'vendedor_05', cliente: 'otro_cliente', metodo: 'Tarjeta', monto: 24000 },
-    { id: 'V-103', anio: '2025', periodo: 'Q2', categoria: 'Audio', sucursal: 'T1', sucursalNombre: 'Tienda 1 - Sucursal Centro', vendedor: 'vendedor_02', cliente: 'cliente_demo', metodo: 'Efectivo', monto: 5600 },
-    { id: 'V-104', anio: '2025', periodo: 'Q2', categoria: 'Accesorios', sucursal: 'T3', sucursalNombre: 'Tienda 3 - Sucursal Sur', vendedor: 'vendedor_05', cliente: 'otro_cliente', metodo: 'Tarjeta', monto: 3850 },
-    { id: 'V-105', anio: '2025', periodo: 'Q3', categoria: 'Electrodomésticos', sucursal: 'T4', sucursalNombre: 'Tienda 4 - Sucursal Bajío', vendedor: 'vendedor_02', cliente: 'cliente_demo', metodo: 'Transferencia', monto: 8400 },
-    { id: 'V-106', anio: '2025', periodo: 'Q3', categoria: 'Celulares', sucursal: 'T2', sucursalNombre: 'Tienda 2 - Sucursal Norte', vendedor: 'vendedor_05', cliente: 'otro_cliente', metodo: 'Tarjeta', monto: 13000 },
-    { id: 'V-107', anio: '2025', periodo: 'Q4', categoria: 'Computadoras', sucursal: 'T1', sucursalNombre: 'Tienda 1 - Sucursal Centro', vendedor: 'vendedor_02', cliente: 'cliente_demo', metodo: 'Tarjeta', monto: 30000 },
-    { id: 'V-108', anio: '2025', periodo: 'Q4', categoria: 'Juegos', sucursal: 'T3', sucursalNombre: 'Tienda 3 - Sucursal Sur', vendedor: 'vendedor_05', cliente: 'otro_cliente', metodo: 'Tarjeta', monto: 6899 },
-];
+const MESES = ['Ene', 'Feb', 'Mar', 'Abr', 'May', 'Jun', 'Jul', 'Ago', 'Sep', 'Oct', 'Nov', 'Dic'];
 
 export default function Dashboard({ sesion }) {
-    const { ventasRealizadas } = useCarrito();
     const rol = sesion?.rol || 'cliente';
 
     const [anio, setAnio] = useState('2025');
-    const [periodo, setPeriodo] = useState('TODOS');
-    const [categoria, setCategoria] = useState('TODAS');
-    const [sucursal, setSucursal] = useState(
-        rol === 'gerente' ? sesion?.idTienda || 'T1' : 'TODAS'
-    );
-    const [vendedorFiltro, setVendedorFiltro] = useState('TODOS');
-    const [metodoPago, setMetodoPago] = useState('TODOS');
-    const [generadoManual, setGeneradoManual] = useState(false);
+    const [trimestre, setTrimestre] = useState('');
+    const [idCategoria, setIdCategoria] = useState('');
+    const [idTienda, setIdTienda] = useState('');
+    const [idEmpleado, setIdEmpleado] = useState('');
+    const [idFormaPago, setIdFormaPago] = useState('');
 
-    const todasLasVentas = useMemo(() => {
-        const dinamico = (ventasRealizadas || []).flatMap((v) =>
-            (v.items || []).map((item, idx) => ({
-                id: `${v.folio}-${idx + 1}`,
-                anio: v.anio || '2026',
-                periodo: v.periodo || 'Q4',
-                categoria: item.categoria || 'General',
-                sucursal: v.tienda?.id || 'T1',
-                sucursalNombre: v.tienda?.nombre || 'Tienda 1 - Sucursal Centro',
-                vendedor: v.vendedor || null,
-                cliente: v.cliente || 'cliente_demo',
-                metodo: v.metodoPago || 'Tarjeta',
-                monto: +(item.precio * item.cantidad).toFixed(2),
-            }))
-        );
-        return [...dinamico, ...VENTAS_BASE];
-    }, [ventasRealizadas]);
+    const [datos, setDatos] = useState(null);
+    const [cargando, setCargando] = useState(true);
+    const [generando, setGenerando] = useState(false);
+    const [mensajeGenerar, setMensajeGenerar] = useState('');
+    const [error, setError] = useState('');
+    const [recargaKey, setRecargaKey] = useState(0);
 
-    const datosAutorizados = useMemo(() => {
-        if (rol === 'cliente') {
-            return todasLasVentas.filter(
-                (v) => v.cliente === (sesion?.usuario || 'cliente_demo') || v.cliente === 'cliente_mostrador'
-            );
-        }
-        if (rol === 'vendedor') {
-            return todasLasVentas.filter((v) => v.vendedor === (sesion?.usuario || 'vendedor_02'));
-        }
-        if (rol === 'gerente') {
-            const tiendaGerente = sesion?.idTienda || 'T1';
-            return todasLasVentas.filter((v) => v.sucursal === tiendaGerente);
-        }
-        return todasLasVentas;
-    }, [todasLasVentas, rol, sesion]);
+    useEffect(() => {
+        let activo = true;
+        setCargando(true);
+        setError('');
 
-    const ventasFiltradas = useMemo(() => {
-        const tieneRegistrosEnAnio = datosAutorizados.some((v) => v.anio === anio);
-        if (!tieneRegistrosEnAnio && !generadoManual) return [];
+        const params = new URLSearchParams({ anio });
+        if (trimestre) params.set('trimestre', trimestre);
+        if (idCategoria) params.set('idCategoria', idCategoria);
+        if (idTienda) params.set('idTienda', idTienda);
+        if (idEmpleado) params.set('idEmpleado', idEmpleado);
+        if (idFormaPago) params.set('idFormaPago', idFormaPago);
 
-        const baseAnio = tieneRegistrosEnAnio
-            ? datosAutorizados.filter((v) => v.anio === anio)
-            : datosAutorizados.filter((v) => v.anio === '2025');
+        api(`/dashboard?${params.toString()}`)
+            .then((res) => {
+                if (!activo) return;
+                setDatos(res);
+            })
+            .catch((err) => {
+                if (!activo) return;
+                setError(err.message || 'No se pudieron cargar las estadísticas.');
+            })
+            .finally(() => {
+                if (activo) setCargando(false);
+            });
 
-        return baseAnio.filter((v) => {
-            const okPeriodo = periodo === 'TODOS' || v.periodo === periodo;
-            const okCat = categoria === 'TODAS' || v.categoria === categoria;
-            const okSuc = sucursal === 'TODAS' || v.sucursal === sucursal;
-            const okVend = vendedorFiltro === 'TODOS' || v.vendedor === vendedorFiltro;
-            const okMet = metodoPago === 'TODOS' || v.metodo === metodoPago;
-            return okPeriodo && okCat && okSuc && okVend && okMet;
-        });
-    }, [datosAutorizados, anio, periodo, categoria, sucursal, vendedorFiltro, metodoPago, generadoManual]);
-
-    // Solo las ventas realizadas en físico con vendedor asignado generan comisión
-    const ventasConComision = useMemo(() => {
-        return ventasFiltradas.filter((v) => Boolean(v.vendedor));
-    }, [ventasFiltradas]);
-
-    const kpis = useMemo(() => {
-        if (ventasFiltradas.length === 0) return null;
-        const montos = ventasFiltradas.map((v) => v.monto);
-        const totalMonto = montos.reduce((a, b) => a + b, 0);
-        return {
-            totalMonto,
-            cantidadVentas: ventasFiltradas.length,
-            promedio: totalMonto / ventasFiltradas.length,
-            ventaMayor: Math.max(...montos),
-            ventaMenor: Math.min(...montos),
+        return () => {
+            activo = false;
         };
-    }, [ventasFiltradas]);
+    }, [anio, trimestre, idCategoria, idTienda, idEmpleado, idFormaPago, recargaKey]);
 
-    const datosGrafica = useMemo(() => {
-        const mapa = {};
-        ventasFiltradas.forEach((v) => {
-            mapa[v.categoria] = (mapa[v.categoria] || 0) + v.monto;
-        });
-        return Object.entries(mapa).map(([nombre, total]) => ({ nombre, total }));
-    }, [ventasFiltradas]);
+    const manejarGenerarEstadisticas = async () => {
+        setGenerando(true);
+        setMensajeGenerar('');
+        setError('');
+        try {
+            const cuerpo = { anio: Number(anio) };
+            if (idTienda) cuerpo.idTienda = Number(idTienda);
+            await api('/estadisticas/generar', {
+                method: 'POST',
+                body: JSON.stringify(cuerpo),
+            });
+            setMensajeGenerar(`Estadísticas generadas correctamente para ${anio}.`);
+            setRecargaKey((k) => k + 1);
+        } catch (err) {
+            setError(err.message || 'No se pudieron generar las estadísticas.');
+        } finally {
+            setGenerando(false);
+        }
+    };
+
+    const opciones = datos?.opciones || {};
+    const habilitados = datos?.habilitados || {};
+    const kpis = datos?.kpis || {};
+    const hayVentas = Number(kpis.cantidadVentas || 0) > 0;
+
+    const graficaMensual = (datos?.porMes || []).map((m) => ({
+        nombre: MESES[(m.mes || 1) - 1] || `M${m.mes}`,
+        monto: m.monto,
+        ventas: m.cantidadVentas,
+    }));
+
+    const graficaCategorias = (datos?.porCategoria || []).map((c) => ({
+        nombre: c.nombre,
+        monto: c.monto,
+    }));
 
     const titulosPorRol = {
         cliente: 'Resumen de Mis Compras',
-        vendedor: `Panel de Ventas y Comisiones (${sesion?.usuario || 'vendedor_02'})`,
-        gerente: `Estadísticas de Sucursal (${sesion?.idTienda || 'T1'})`,
-        administrativo: 'Dashboard Ejecutivo Global (Todas las Sucursales)',
+        vendedor: 'Panel de Ventas y Comisiones por Zona',
+        gerente: 'Estadísticas de Sucursal',
+        administrativo: 'Dashboard Ejecutivo Global',
     };
 
     return (
         <div className="page-section">
             <div className="page-header">
                 <div>
-                    <h2>{titulosPorRol[rol]}</h2>
+                    <h2>{titulosPorRol[rol] || 'Dashboard'}</h2>
                     <p className="text-muted">
-                        Usuario: <strong>{sesion?.nombre || sesion?.usuario}</strong> · Rol: <strong>{rol}</strong>
+                        Usuario: <strong>{sesion?.nombre || sesion?.email}</strong> · Rol: <strong>{rol}</strong>
                     </p>
                 </div>
+
+                {(rol === 'gerente' || rol === 'administrativo') && (
+                    <button
+                        type="button"
+                        className="btn-guinda-solido"
+                        disabled={generando}
+                        onClick={manejarGenerarEstadisticas}
+                    >
+                        {generando ? 'Generando...' : `Generar estadísticas ${anio}`}
+                    </button>
+                )}
             </div>
 
             <div className="filtros-dashboard-card">
@@ -142,203 +134,268 @@ export default function Dashboard({ sesion }) {
                             value={anio}
                             onChange={(e) => {
                                 setAnio(e.target.value);
-                                setGeneradoManual(false);
+                                setMensajeGenerar('');
                             }}
                         >
-                            <option value="2024">2024 (Sin datos)</option>
-                            <option value="2025">2025 (Histórico)</option>
-                            <option value="2026">2026 (Compras recientes)</option>
-                            <option value="2027">2027 (Sin datos)</option>
+                            {(opciones.anios || [2024, 2025, 2026, 2027]).map((a) => (
+                                <option key={a} value={String(a)}>
+                                    {a}
+                                </option>
+                            ))}
                         </select>
                     </div>
 
                     <div className="filtro-item">
-                        <label>2. Periodo</label>
-                        <select className="form-control" value={periodo} onChange={(e) => setPeriodo(e.target.value)}>
-                            <option value="TODOS">Todo el año</option>
-                            <option value="Q1">1er Trimestre (Ene–Mar)</option>
-                            <option value="Q2">2do Trimestre (Abr–Jun)</option>
-                            <option value="Q3">3er Trimestre (Jul–Sep)</option>
-                            <option value="Q4">4to Trimestre (Oct–Dic)</option>
+                        <label>2. Trimestre</label>
+                        <select
+                            className="form-control"
+                            value={trimestre}
+                            onChange={(e) => setTrimestre(e.target.value)}
+                        >
+                            <option value="">Todo el año</option>
+                            <option value="1">1er Trimestre (Ene–Mar)</option>
+                            <option value="2">2do Trimestre (Abr–Jun)</option>
+                            <option value="3">3er Trimestre (Jul–Sep)</option>
+                            <option value="4">4to Trimestre (Oct–Dic)</option>
                         </select>
                     </div>
 
                     <div className="filtro-item">
                         <label>3. Categoría</label>
-                        <select className="form-control" value={categoria} onChange={(e) => setCategoria(e.target.value)}>
-                            <option value="TODAS">Todas las categorías</option>
-                            <option value="Celulares">Celulares</option>
-                            <option value="Computadoras">Computadoras</option>
-                            <option value="Audio">Audio</option>
-                            <option value="Accesorios">Accesorios</option>
-                            <option value="Electrodomésticos">Electrodomésticos</option>
-                            <option value="Juegos">Juegos</option>
-                            <option value="Hogar y Muebles">Hogar y Muebles</option>
-                            <option value="Relojes y Joyería">Relojes y Joyería</option>
-                            <option value="Temporada">Temporada</option>
+                        <select
+                            className="form-control"
+                            value={idCategoria}
+                            onChange={(e) => setIdCategoria(e.target.value)}
+                        >
+                            <option value="">Todas las categorías</option>
+                            {(opciones.categorias || []).map((c) => (
+                                <option key={c.idCategoria} value={String(c.idCategoria)}>
+                                    {c.nombre}
+                                </option>
+                            ))}
                         </select>
                     </div>
 
-                    {(rol === 'administrativo' || rol === 'gerente') && (
+                    {(habilitados.sucursal || (opciones.sucursales || []).length > 0) && (
                         <div className="filtro-item">
                             <label>4. Sucursal</label>
                             <select
                                 className="form-control"
-                                value={sucursal}
-                                disabled={rol === 'gerente'}
-                                onChange={(e) => setSucursal(e.target.value)}
+                                value={habilitados.sucursal ? idTienda : String(datos?.filtros?.idTienda || '')}
+                                disabled={!habilitados.sucursal}
+                                onChange={(e) => {
+                                    setIdTienda(e.target.value);
+                                    setIdEmpleado('');
+                                }}
                             >
-                                {rol === 'administrativo' && <option value="TODAS">Todas las sucursales</option>}
-                                <option value="T1">T1 - Sucursal Centro</option>
-                                <option value="T2">T2 - Sucursal Norte</option>
-                                <option value="T3">T3 - Sucursal Sur</option>
-                                <option value="T4">T4 - Sucursal Bajío</option>
+                                {habilitados.sucursal && <option value="">Todas las sucursales</option>}
+                                {(opciones.sucursales || []).map((t) => (
+                                    <option key={t.idTienda} value={String(t.idTienda)}>
+                                        {t.nombre}
+                                    </option>
+                                ))}
                             </select>
                         </div>
                     )}
 
-                    {rol === 'administrativo' && (
+                    {habilitados.vendedor && (
                         <div className="filtro-item">
                             <label>5. Vendedor</label>
-                            <select className="form-control" value={vendedorFiltro} onChange={(e) => setVendedorFiltro(e.target.value)}>
-                                <option value="TODOS">Todos los vendedores</option>
-                                <option value="vendedor_02">vendedor_02</option>
-                                <option value="vendedor_05">vendedor_05</option>
+                            <select
+                                className="form-control"
+                                value={idEmpleado}
+                                onChange={(e) => setIdEmpleado(e.target.value)}
+                            >
+                                <option value="">Todos los vendedores</option>
+                                {(opciones.vendedores || [])
+                                    .filter((v) => !idTienda || String(v.idTienda) === idTienda)
+                                    .map((v) => (
+                                        <option key={v.idEmpleado} value={String(v.idEmpleado)}>
+                                            {v.nombre}
+                                        </option>
+                                    ))}
                             </select>
                         </div>
                     )}
 
                     <div className="filtro-item">
                         <label>6. Método de pago</label>
-                        <select className="form-control" value={metodoPago} onChange={(e) => setMetodoPago(e.target.value)}>
-                            <option value="TODOS">Todos los métodos</option>
-                            <option value="Tarjeta">Tarjeta</option>
-                            <option value="Transferencia">Transferencia</option>
-                            <option value="Efectivo">Efectivo</option>
+                        <select
+                            className="form-control"
+                            value={idFormaPago}
+                            onChange={(e) => setIdFormaPago(e.target.value)}
+                        >
+                            <option value="">Todos los métodos</option>
+                            {(opciones.metodosPago || []).map((f) => (
+                                <option key={f.idFormaPago} value={String(f.idFormaPago)}>
+                                    {f.nombre}
+                                </option>
+                            ))}
                         </select>
                     </div>
                 </div>
             </div>
 
-            {!kpis ? (
+            {mensajeGenerar && (
+                <div
+                    style={{
+                        background: '#ecfdf5',
+                        color: '#065f46',
+                        border: '1px solid #a7f3d0',
+                        padding: '0.75rem 1rem',
+                        borderRadius: '8px',
+                        marginBottom: '1rem',
+                        fontWeight: 600,
+                    }}
+                >
+                    {mensajeGenerar}
+                </div>
+            )}
+
+            {error && (
+                <div className="alert-warning-soft" style={{ marginBottom: '1rem' }}>
+                    {error}
+                </div>
+            )}
+
+            {cargando ? (
                 <div className="empty-card">
-                    <h3>Sin estadísticas registradas para {anio}</h3>
-                    <p style={{ marginBottom: '1rem' }}>No hay registros consolidados para esta selección.</p>
-                    <button type="button" className="btn-guinda-solido" onClick={() => setGeneradoManual(true)}>
-                        Generar proyección {anio}
-                    </button>
+                    <p style={{ color: '#72143e', fontWeight: 600 }}>Consultando métricas en MongoDB Atlas...</p>
+                </div>
+            ) : !hayVentas ? (
+                <div className="empty-card">
+                    <h3>Sin registros para los filtros seleccionados en {anio}</h3>
+                    <p style={{ marginBottom: '1rem' }}>
+                        Prueba seleccionando el año 2025 o ajusta los filtros superiores.
+                    </p>
+                    {(rol === 'gerente' || rol === 'administrativo') && (
+                        <button
+                            type="button"
+                            className="btn-guinda-solido"
+                            disabled={generando}
+                            onClick={manejarGenerarEstadisticas}
+                        >
+                            {generando ? 'Generando...' : `Generar estadísticas ${anio}`}
+                        </button>
+                    )}
                 </div>
             ) : (
                 <>
                     <div className="kpi-grid">
                         <div className="kpi-card">
-                            <span>{rol === 'cliente' ? 'Monto total comprado (Bruto)' : 'Monto global de ventas (Bruto)'}</span>
-                            <strong>{mxn.format(kpis.totalMonto)}</strong>
+                            <span>{rol === 'cliente' ? 'Monto comprado (Subtotal)' : 'Monto de ventas (Subtotal)'}</span>
+                            <strong>{mxn.format(kpis.montoTotal || 0)}</strong>
                         </div>
                         <div className="kpi-card">
-                            <span>{rol === 'cliente' ? 'Líneas de compra' : 'Operaciones registradas'}</span>
-                            <strong>{kpis.cantidadVentas}</strong>
+                            <span>{rol === 'cliente' ? 'Compras realizadas' : 'Operaciones registradas'}</span>
+                            <strong>{kpis.cantidadVentas || 0}</strong>
                         </div>
                         <div className="kpi-card">
                             <span>Ticket promedio</span>
-                            <strong>{mxn.format(kpis.promedio)}</strong>
+                            <strong>{mxn.format(kpis.ticketPromedio || 0)}</strong>
                         </div>
                         <div className="kpi-card">
-                            <span>Operación mayor / menor</span>
+                            <span>Impuesto total (4.3 %)</span>
+                            <strong>{mxn.format(kpis.impuestoTotal || 0)}</strong>
+                        </div>
+                        {rol !== 'cliente' && (
+                            <div className="kpi-card">
+                                <span>Comisión total por zona</span>
+                                <strong>{mxn.format(kpis.comisionTotal || 0)}</strong>
+                            </div>
+                        )}
+                        <div className="kpi-card">
+                            <span>Venta mayor / menor</span>
                             <strong>
-                                {mxn.format(kpis.ventaMayor)} / {mxn.format(kpis.ventaMenor)}
+                                {mxn.format(datos?.ventaMayor || 0)} / {mxn.format(datos?.ventaMenor || 0)}
                             </strong>
                         </div>
                     </div>
 
-                    <div className="chart-card">
-                        <h3>Distribución por Categoría ({anio})</h3>
-                        <div style={{ width: '100%', height: 270 }}>
-                            <ResponsiveContainer>
-                                <BarChart data={datosGrafica}>
-                                    <CartesianGrid strokeDasharray="3 3" vertical={false} />
-                                    <XAxis dataKey="nombre" />
-                                    <YAxis />
-                                    <Tooltip formatter={(valor) => mxn.format(valor)} />
-                                    <Bar dataKey="total" fill="#72143e" radius={[6, 6, 0, 0]} />
-                                </BarChart>
-                            </ResponsiveContainer>
+                    <div style={{ display: 'grid', gridTemplateColumns: 'repeat(auto-fit, minmax(320px, 1fr))', gap: '1rem' }}>
+                        <div className="chart-card">
+                            <h3>Comportamiento Mensual ({anio})</h3>
+                            <div style={{ width: '100%', height: 260 }}>
+                                <ResponsiveContainer>
+                                    <BarChart data={graficaMensual}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="nombre" />
+                                        <YAxis />
+                                        <Tooltip formatter={(valor) => mxn.format(valor)} />
+                                        <Bar dataKey="monto" fill="#72143e" radius={[6, 6, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+
+                        <div className="chart-card">
+                            <h3>Ventas por Categoría ({anio})</h3>
+                            <div style={{ width: '100%', height: 260 }}>
+                                <ResponsiveContainer>
+                                    <BarChart data={graficaCategorias}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="nombre" />
+                                        <YAxis />
+                                        <Tooltip formatter={(valor) => mxn.format(valor)} />
+                                        <Bar dataKey="monto" fill="#9d174d" radius={[6, 6, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
                         </div>
                     </div>
 
-                    {(rol === 'vendedor' || rol === 'gerente' || rol === 'administrativo') && (
+                    {datos?.productoMasVendido && (
+                        <div className="chart-card" style={{ display: 'flex', justifyContent: 'space-between', flexWrap: 'wrap', gap: '1rem' }}>
+                            <div>
+                                <span className="text-muted" style={{ fontSize: '0.8rem' }}>Producto más vendido</span>
+                                <div>
+                                    <strong>{datos.productoMasVendido.nombre}</strong> ({datos.productoMasVendido.unidades} uds · {mxn.format(datos.productoMasVendido.monto)})
+                                </div>
+                            </div>
+                            {datos?.productoMenosVendido && (
+                                <div>
+                                    <span className="text-muted" style={{ fontSize: '0.8rem' }}>Producto menos vendido</span>
+                                    <div>
+                                        <strong>{datos.productoMenosVendido.nombre}</strong> ({datos.productoMenosVendido.unidades} uds · {mxn.format(datos.productoMenosVendido.monto)})
+                                    </div>
+                                </div>
+                            )}
+                        </div>
+                    )}
+
+                    {rol !== 'cliente' && (
                         <div className="chart-card">
-                            <h3>
-                                {rol === 'vendedor'
-                                    ? 'Mis Comisiones Generadas en Ventas Físicas (5%)'
-                                    : 'Detalle de Ventas Físicas y Comisiones por Vendedor (5%)'}
-                            </h3>
-                            {ventasConComision.length === 0 ? (
-                                <p className="text-muted">No hay ventas en mostrador con vendedor asignado en este filtro.</p>
+                            <h3>Comisiones por Vendedor (Porcentaje según Zona de Sucursal)</h3>
+                            {(datos?.comisiones || []).length === 0 ? (
+                                <p className="text-muted">No hay ventas físicas con vendedor en este filtro (las ventas en línea no generan comisión).</p>
                             ) : (
                                 <table className="tabla-datos">
                                     <thead>
                                         <tr>
-                                            <th>Folio</th>
-                                            <th>Sucursal</th>
-                                            <th>Categoría</th>
+                                            <th>ID Empleado</th>
                                             <th>Vendedor</th>
-                                            <th>Método</th>
-                                            <th>Subtotal Bruto</th>
-                                            <th>Comisión (5%)</th>
+                                            <th>Sucursal</th>
+                                            <th>Ventas Físicas</th>
+                                            <th>Monto Vendido</th>
+                                            <th>% Zona</th>
+                                            <th>Comisión</th>
                                         </tr>
                                     </thead>
                                     <tbody>
-                                        {ventasConComision.map((v) => (
-                                            <tr key={v.id}>
-                                                <td>{v.id}</td>
-                                                <td>{v.sucursalNombre}</td>
-                                                <td>{v.categoria}</td>
-                                                <td>{v.vendedor}</td>
-                                                <td>{v.metodo}</td>
-                                                <td>{mxn.format(v.monto)}</td>
-                                                <td><strong>{mxn.format(v.monto * 0.05)}</strong></td>
+                                        {datos.comisiones.map((c) => (
+                                            <tr key={c.idEmpleado}>
+                                                <td>{c.idEmpleado}</td>
+                                                <td>{c.nombre}</td>
+                                                <td>Tienda {c.idTienda}</td>
+                                                <td>{c.ventas}</td>
+                                                <td>{mxn.format(c.monto)}</td>
+                                                <td>{c.porcentaje} %</td>
+                                                <td><strong>{mxn.format(c.comision)}</strong></td>
                                             </tr>
                                         ))}
                                     </tbody>
                                 </table>
                             )}
-                        </div>
-                    )}
-
-                    {(rol === 'administrativo' || rol === 'cliente') && (
-                        <div className="chart-card">
-                            <h3>
-                                {rol === 'cliente'
-                                    ? 'Historial Consolidado de Mis Compras'
-                                    : 'Desglose Global de Ventas e IVA Recaudado (16%)'}
-                            </h3>
-                            <table className="tabla-datos">
-                                <thead>
-                                    <tr>
-                                        <th>Folio</th>
-                                        <th>Sucursal</th>
-                                        <th>Categoría</th>
-                                        <th>Canal / Vendedor</th>
-                                        <th>Subtotal Bruto</th>
-                                        <th>IVA (16%)</th>
-                                        <th>Total Neto</th>
-                                    </tr>
-                                </thead>
-                                <tbody>
-                                    {ventasFiltradas.map((v) => (
-                                        <tr key={v.id}>
-                                            <td>{v.id}</td>
-                                            <td>{v.sucursalNombre}</td>
-                                            <td>{v.categoria}</td>
-                                            <td>{v.vendedor ? `Mostrador (${v.vendedor})` : 'Compra en línea'}</td>
-                                            <td>{mxn.format(v.monto)}</td>
-                                            <td>{mxn.format(v.monto * 0.16)}</td>
-                                            <td><strong>{mxn.format(v.monto * 1.16)}</strong></td>
-                                        </tr>
-                                    ))}
-                                </tbody>
-                            </table>
                         </div>
                     )}
                 </>

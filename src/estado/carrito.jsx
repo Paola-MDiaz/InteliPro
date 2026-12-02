@@ -1,197 +1,154 @@
 import { createContext, useContext, useEffect, useState } from 'react';
-import datos from '../mocks/productos.json';
+import { api } from '../api';
 
 const CarritoContexto = createContext(null);
-const STORAGE_KEY = 'intelipro_carrito_v7';
-const VENTAS_KEY = 'intelipro_ventas_v7';
-const STOCK_DESC_KEY = 'intelipro_stock_desc_v7';
-export const TASA_IVA = 0.16;
+const STORAGE_KEY = 'intelipro_carrito_api_v1';
+const TIENDA_KEY = 'intelipro_tienda_id_v1';
+const COMPROBANTE_KEY = 'intelipro_ultimo_comprobante_v1';
 
-const TIENDAS_SEGURAS = Array.isArray(datos?.tiendas) && datos.tiendas.length > 0
-    ? datos.tiendas
-    : [
-        { id: 'T1', nombre: 'Tienda 1 - Sucursal Centro', direccion: 'Av. Sur #115, Zona Centro' },
-        { id: 'T2', nombre: 'Tienda 2 - Sucursal Norte', direccion: 'Blvd. Norte #420' },
-        { id: 'T3', nombre: 'Tienda 3 - Sucursal Sur', direccion: 'Calz. de los Héroes #88' },
-        { id: 'T4', nombre: 'Tienda 4 - Sucursal Bajío', direccion: 'Carr. Querétaro Km 4' },
-    ];
+const centavos = (x) => Math.round(Number(x || 0) * 100);
+const pesos = (c) => c / 100;
+const impuestoEnCentavos = (subtotalCentavos) => Math.round((subtotalCentavos * 43) / 1000);
 
-const COMPRAS_INICIALES = [
-    {
-        folio: 'IP-842910',
-        fecha: '28/11/2026, 14:35:00',
-        anio: '2026',
-        periodo: 'Q4',
-        canalVenta: 'Tienda en Línea',
-        modalidad: 'Pickup en tienda',
-        tienda: TIENDAS_SEGURAS[0],
-        direccionEnvio: {
-            cp: '37800',
-            ciudad: 'Dolores Hidalgo, Gto.',
-            calle: 'Calle Hidalgo #42, Col. Centro',
-            referencias: 'Portón azul frente al parque',
-        },
-        fechaTentativa: 'sábado, 28 de noviembre',
-        correoDestino: 'correo.prueba@intelipro.mx',
-        cliente: 'cliente_demo',
-        vendedor: null,
-        comision: 0,
-        metodoPago: 'Tarjeta',
-        banco: 'BBVA',
-        tipoTarjeta: 'Crédito',
-        meses: 6,
-        pagoMensual: 1740.0,
-        last4: '0366',
-        titular: 'Cliente Prueba',
-        items: [
-            { id: 1, nombre: 'Samsung Galaxy A15', categoria: 'Celulares', cantidad: 2, precio: 4500 },
-        ],
-        precioBruto: 9000,
-        impuesto: 1440,
-        costoEnvio: 0,
-        precioNeto: 10440,
-    },
-    {
-        folio: 'IP-791045',
-        fecha: '24/11/2026, 18:12:00',
-        anio: '2026',
-        periodo: 'Q4',
-        canalVenta: 'Tienda Física (POS)',
-        modalidad: 'Envío a domicilio',
-        tienda: TIENDAS_SEGURAS[1] || TIENDAS_SEGURAS[0],
-        direccionEnvio: {
-            cp: '37800',
-            ciudad: 'Dolores Hidalgo, Gto.',
-            calle: 'Av. Norte #218, Col. Centro',
-            referencias: 'Casa blanca dos pisos',
-        },
-        fechaTentativa: 'viernes, 27 de noviembre',
-        correoDestino: 'correo.prueba@intelipro.mx',
-        cliente: 'cliente_demo',
-        vendedor: 'vendedor_05',
-        comision: 145,
-        metodoPago: 'Tarjeta',
-        banco: 'Citibanamex',
-        tipoTarjeta: 'Crédito',
-        meses: 3,
-        pagoMensual: 1121.33,
-        last4: '8812',
-        titular: 'Cliente Prueba',
-        items: [
-            { id: 5, nombre: 'Sony WH-CH520', categoria: 'Audio', cantidad: 1, precio: 800 },
-            { id: 19, nombre: 'Freidora de Aire Ninja AF101 3.8L', categoria: 'Electrodomésticos', cantidad: 1, precio: 1800 },
-            { id: 7, nombre: 'Cable UGREEN USB-C a USB-C 1m', categoria: 'Accesorios', cantidad: 2, precio: 150 },
-        ],
-        precioBruto: 2900,
-        impuesto: 464,
-        costoEnvio: 0,
-        precioNeto: 3364,
-    },
-];
-
-function leerStorageArray(clave, fallback) {
+function leerJsonStorage(storage, clave, fallback) {
     try {
-        const raw = localStorage.getItem(clave);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        return Array.isArray(parsed) ? parsed : fallback;
-    } catch {
-        return fallback;
-    }
-}
-
-function leerStorageObjeto(clave, fallback) {
-    try {
-        const raw = localStorage.getItem(clave);
-        if (!raw) return fallback;
-        const parsed = JSON.parse(raw);
-        return parsed && typeof parsed === 'object' && !Array.isArray(parsed) ? parsed : fallback;
+        const raw = storage.getItem(clave);
+        return raw ? JSON.parse(raw) : fallback;
     } catch {
         return fallback;
     }
 }
 
 export function ProveedorCarrito({ children }) {
-    const [items, setItems] = useState(() => leerStorageArray(STORAGE_KEY, []));
-    const [ventasRealizadas, setVentasRealizadas] = useState(() =>
-        leerStorageArray(VENTAS_KEY, COMPRAS_INICIALES)
-    );
-    const [descuentosStock, setDescuentosStock] = useState(() =>
-        leerStorageObjeto(STOCK_DESC_KEY, {})
-    );
-    const [ultimaVenta, setUltimaVenta] = useState(() => {
-        const lista = leerStorageArray(VENTAS_KEY, COMPRAS_INICIALES);
-        return lista[0] || COMPRAS_INICIALES[0];
+    const [tiendas, setTiendas] = useState([]);
+    const [tiendaSeleccionada, setTiendaSeleccionadaState] = useState(() => {
+        const guardada = Number(localStorage.getItem(TIENDA_KEY));
+        return Number.isInteger(guardada) && guardada >= 1 ? guardada : 1;
     });
+
+    const [items, setItems] = useState(() => {
+        const lista = leerJsonStorage(localStorage, STORAGE_KEY, []);
+        return Array.isArray(lista) ? lista : [];
+    });
+
+    const [ultimaVenta, setUltimaVenta] = useState(() =>
+        leerJsonStorage(sessionStorage, COMPROBANTE_KEY, null)
+    );
     const [notificacion, setNotificacion] = useState(null);
 
-    const [modalidadEntrega, setModalidadEntrega] = useState('pickup');
-    const [tiendaSeleccionada, setTiendaSeleccionada] = useState('T1');
-    const [direccionEnvio, setDireccionEnvio] = useState({
-        cp: '37800',
-        ciudad: 'Dolores Hidalgo, Gto.',
-        calle: 'Calle Hidalgo #42, Col. Centro',
-        referencias: 'Portón azul frente al parque',
-    });
+    useEffect(() => {
+        let activo = true;
+        api('/tiendas')
+            .then((res) => {
+                if (!activo) return;
+                const lista = Array.isArray(res?.tiendas) ? res.tiendas : [];
+                setTiendas(lista);
+                if (lista.length > 0 && !lista.some((t) => t.idTienda === tiendaSeleccionada)) {
+                    setTiendaSeleccionadaState(lista[0].idTienda);
+                }
+            })
+            .catch(() => {
+                // Si aún no hay sesión activa en /login, se cargará al entrar al catálogo/carrito
+            });
+        return () => {
+            activo = false;
+        };
+    }, []);
 
     useEffect(() => {
         try {
             localStorage.setItem(STORAGE_KEY, JSON.stringify(items));
         } catch {
-            // Ignorar si el almacenamiento está lleno
+            // Ignorar errores de cuota
         }
     }, [items]);
 
     useEffect(() => {
         try {
-            localStorage.setItem(VENTAS_KEY, JSON.stringify(ventasRealizadas));
+            localStorage.setItem(TIENDA_KEY, String(tiendaSeleccionada));
         } catch {
-            // Ignorar si el almacenamiento está lleno
+            // Ignorar errores de cuota
         }
-    }, [ventasRealizadas]);
+    }, [tiendaSeleccionada]);
 
     useEffect(() => {
         try {
-            localStorage.setItem(STOCK_DESC_KEY, JSON.stringify(descuentosStock));
+            if (ultimaVenta) {
+                sessionStorage.setItem(COMPROBANTE_KEY, JSON.stringify(ultimaVenta));
+            } else {
+                sessionStorage.removeItem(COMPROBANTE_KEY);
+            }
         } catch {
-            // Ignorar si el almacenamiento está lleno
+            // Ignorar errores de cuota
         }
-    }, [descuentosStock]);
+    }, [ultimaVenta]);
 
     const mostrarNotificacion = (titulo, detalle) => {
         setNotificacion({ titulo, detalle });
         setTimeout(() => {
             setNotificacion(null);
-        }, 5500);
+        }, 5000);
+    };
+
+    const setTiendaSeleccionada = (nuevoId) => {
+        const idNum = Number(nuevoId);
+        if (!Number.isInteger(idNum) || idNum < 1) return;
+        if (idNum !== tiendaSeleccionada && items.length > 0) {
+            setItems([]);
+            mostrarNotificacion(
+                'Sucursal actualizada',
+                'Se vació el carrito porque la disponibilidad depende de cada tienda.'
+            );
+        }
+        setTiendaSeleccionadaState(idNum);
+    };
+
+    const recargarTiendas = async () => {
+        try {
+            const res = await api('/tiendas');
+            const lista = Array.isArray(res?.tiendas) ? res.tiendas : [];
+            setTiendas(lista);
+            return lista;
+        } catch {
+            return tiendas;
+        }
     };
 
     const tiendaActualObj =
-        TIENDAS_SEGURAS.find((t) => t.id === tiendaSeleccionada) || TIENDAS_SEGURAS[0];
-
-    const obtenerStockDisponible = (producto, tiendaId = tiendaSeleccionada) => {
-        const id = producto.id ?? producto.idProducto;
-        const base = producto.existenciasPorTienda?.[tiendaId] ?? producto.existencia ?? 0;
-        const descontado = descuentosStock[`${tiendaId}_${id}`] || 0;
-        return Math.max(0, base - descontado);
-    };
-
-    const haySoloPickup = items.some((i) => Boolean(i.soloPickup));
+        tiendas.find((t) => t.idTienda === tiendaSeleccionada) || {
+            idTienda: tiendaSeleccionada,
+            nombre: `Tienda ${tiendaSeleccionada}`,
+            direccion: '',
+            ciudad: '',
+        };
 
     const agregarProducto = (producto) => {
-        const id = producto.id ?? producto.idProducto;
-        const stockEnSucursal = obtenerStockDisponible(producto, tiendaSeleccionada);
-
-        if (stockEnSucursal <= 0) return;
+        const idProducto = Number(producto.idProducto ?? producto.id);
+        const existencia = Number(producto.existencia ?? 0);
+        if (existencia <= 0) return;
 
         setItems((prev) => {
-            const existente = prev.find((i) => i.id === id);
+            const existente = prev.find((i) => i.idProducto === idProducto);
             if (existente) {
-                if (existente.cantidad >= stockEnSucursal) return prev;
+                if (existente.cantidad >= existencia) return prev;
                 return prev.map((i) =>
-                    i.id === id ? { ...i, cantidad: i.cantidad + 1, existencia: stockEnSucursal } : i
+                    i.idProducto === idProducto
+                        ? { ...i, cantidad: i.cantidad + 1, existencia }
+                        : i
                 );
             }
-            return [...prev, { ...producto, id, existencia: stockEnSucursal, cantidad: 1 }];
+            return [
+                ...prev,
+                {
+                    idProducto,
+                    nombre: producto.nombre,
+                    categoria: producto.categoria || '',
+                    precio: Number(producto.precio),
+                    imagenUrl: producto.imagenUrl || '',
+                    existencia,
+                    cantidad: 1,
+                },
+            ];
         });
 
         mostrarNotificacion(
@@ -200,101 +157,65 @@ export function ProveedorCarrito({ children }) {
         );
     };
 
-    const cambiarCantidad = (id, nuevaCantidad) => {
+    const cambiarCantidad = (idProducto, nuevaCantidad) => {
         if (nuevaCantidad <= 0) {
-            setItems((prev) => prev.filter((i) => i.id !== id));
+            setItems((prev) => prev.filter((i) => i.idProducto !== idProducto));
             return;
         }
         setItems((prev) =>
             prev.map((i) =>
-                i.id === id ? { ...i, cantidad: Math.min(nuevaCantidad, i.existencia) } : i
+                i.idProducto === idProducto
+                    ? { ...i, cantidad: Math.min(nuevaCantidad, i.existencia) }
+                    : i
             )
         );
     };
 
-    const eliminarProducto = (id) => {
-        setItems((prev) => prev.filter((i) => i.id !== id));
+    const eliminarProducto = (idProducto) => {
+        setItems((prev) => prev.filter((i) => i.idProducto !== idProducto));
     };
 
     const vaciarCarrito = () => setItems([]);
 
-    const registrarVenta = (venta) => {
-        const tiendaId = venta.tienda?.id || tiendaSeleccionada;
-        setDescuentosStock((prev) => {
-            const copia = { ...prev };
-            (venta.items || []).forEach((item) => {
-                const clave = `${tiendaId}_${item.id}`;
-                copia[clave] = (copia[clave] || 0) + item.cantidad;
-            });
-            return copia;
-        });
-
-        setUltimaVenta(venta);
-        setVentasRealizadas((prev) => [venta, ...prev]);
+    const completarCompra = (comprobante) => {
+        setUltimaVenta(comprobante);
         vaciarCarrito();
         mostrarNotificacion(
-            `Operación confirmada (${venta.folio})`,
-            `Comprobante enviado a ${venta.correoDestino}`
+            `Compra confirmada (${comprobante.folio})`,
+            `Recolección en ${comprobante.tienda}`
         );
     };
 
     const totalArticulos = items.reduce((acc, i) => acc + i.cantidad, 0);
+    const subtotalCentavos = items.reduce(
+        (acc, i) => acc + centavos(i.precio) * i.cantidad,
+        0
+    );
+    const impuestoCentavos = impuestoEnCentavos(subtotalCentavos);
+    const totalCentavos = subtotalCentavos + impuestoCentavos;
 
-    const ahorroRebajas = +items
-        .reduce((acc, i) => {
-            if (i.precioAnterior && i.precioAnterior > i.precio) {
-                return acc + (i.precioAnterior - i.precio) * i.cantidad;
-            }
-            return acc;
-        }, 0)
-        .toFixed(2);
-
-    const precioBruto = +items.reduce((acc, i) => acc + i.precio * i.cantidad, 0).toFixed(2);
-    const costoEnvio =
-        modalidadEntrega === 'envio' && !haySoloPickup && precioBruto > 0 && precioBruto < 999
-            ? 99
-            : 0;
-    const impuesto = +(precioBruto * TASA_IVA).toFixed(2);
-    const precioNeto = +(precioBruto + impuesto + costoEnvio).toFixed(2);
-
-    const fechaTentativa = (() => {
-        const d = new Date();
-        d.setDate(d.getDate() + (modalidadEntrega === 'pickup' || haySoloPickup ? 0 : 3));
-        return d.toLocaleDateString('es-MX', {
-            weekday: 'long',
-            day: 'numeric',
-            month: 'long',
-        });
-    })();
+    const subtotal = pesos(subtotalCentavos);
+    const impuesto = pesos(impuestoCentavos);
+    const total = pesos(totalCentavos);
 
     return (
         <CarritoContexto.Provider
             value={{
-                items,
-                modalidadEntrega,
-                setModalidadEntrega,
+                tiendas,
+                recargarTiendas,
                 tiendaSeleccionada,
                 setTiendaSeleccionada,
                 tiendaActualObj,
-                direccionEnvio,
-                setDireccionEnvio,
-                haySoloPickup,
-                fechaTentativa,
-                obtenerStockDisponible,
+                items,
                 agregarProducto,
                 cambiarCantidad,
                 eliminarProducto,
                 vaciarCarrito,
-                registrarVenta,
-                ventasRealizadas,
+                completarCompra,
                 totalArticulos,
-                ahorroRebajas,
-                subtotal: precioBruto,
-                precioBruto,
-                costoEnvio,
+                subtotal,
                 impuesto,
-                total: precioNeto,
-                precioNeto,
+                total,
                 ultimaVenta,
                 setUltimaVenta,
                 notificacion,

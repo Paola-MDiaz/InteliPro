@@ -1,5 +1,6 @@
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { BrowserRouter, Routes, Route, Navigate, NavLink } from 'react-router-dom';
+import { api } from './api';
 import { ProveedorCarrito, useCarrito } from './estado/carrito';
 import LogoInteliPro from './componentes/LogoInteliPro';
 import Login from './paginas/Login';
@@ -13,7 +14,7 @@ import Dashboard from './paginas/Dashboard';
 function RutaPorRol({ sesion, rolesPermitidos, children }) {
     if (!sesion) return <Navigate to="/login" replace />;
     if (rolesPermitidos && !rolesPermitidos.includes(sesion.rol)) {
-        return <Navigate to="/dashboard" replace />;
+        return <Navigate to={sesion.inicio || '/dashboard'} replace />;
     }
     return children;
 }
@@ -81,7 +82,7 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
 
                 <div className="topbar-right">
                     <span className="user-badge">
-                        {sesion.nombre || sesion.usuario}
+                        {sesion.nombre}
                         <span className="role-tag">{sesion.rol}</span>
                     </span>
                     <button type="button" className="btn-logout" onClick={cerrarSesion}>
@@ -125,6 +126,14 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
                         }
                     />
                     <Route
+                        path="/comprobante/:folio"
+                        element={
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor']}>
+                                <Comprobante />
+                            </RutaPorRol>
+                        }
+                    />
+                    <Route
                         path="/mis-compras"
                         element={
                             <RutaPorRol sesion={sesion} rolesPermitidos={['cliente']}>
@@ -144,7 +153,7 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
                         path="*"
                         element={
                             <Navigate
-                                to={sesion.rol === 'gerente' || sesion.rol === 'administrativo' ? '/dashboard' : '/catalogo'}
+                                to={sesion.inicio || (sesion.rol === 'gerente' || sesion.rol === 'administrativo' ? '/dashboard' : '/catalogo')}
                                 replace
                             />
                         }
@@ -156,24 +165,53 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
 }
 
 export default function App() {
-    const [sesion, setSesion] = useState(() => {
-        try {
-            const guardada = sessionStorage.getItem('intelipro_sesion');
-            return guardada ? JSON.parse(guardada) : null;
-        } catch {
-            return null;
-        }
-    });
+    const [sesion, setSesion] = useState(null);
+    const [verificandoSesion, setVerificandoSesion] = useState(true);
+
+    useEffect(() => {
+        let activo = true;
+        api('/auth/yo')
+            .then((res) => {
+                if (!activo) return;
+                setSesion(res?.usuario || null);
+            })
+            .catch(() => {
+                if (!activo) return;
+                setSesion(null);
+            })
+            .finally(() => {
+                if (activo) setVerificandoSesion(false);
+            });
+
+        return () => {
+            activo = false;
+        };
+    }, []);
 
     const manejarLogin = (datosUsuario) => {
         setSesion(datosUsuario);
-        sessionStorage.setItem('intelipro_sesion', JSON.stringify(datosUsuario));
     };
 
-    const cerrarSesion = () => {
-        setSesion(null);
-        sessionStorage.removeItem('intelipro_sesion');
+    const cerrarSesion = async () => {
+        try {
+            await api('/auth/logout', { method: 'POST' });
+        } catch {
+            // Limpiar estado local incluso si el servidor ya expiró la sesión
+        } finally {
+            setSesion(null);
+            sessionStorage.removeItem('intelipro_sesion');
+        }
     };
+
+    if (verificandoSesion) {
+        return (
+            <div className="login-wrapper">
+                <div className="login-card" style={{ textAlign: 'center' }}>
+                    <p style={{ color: '#72143e', fontWeight: 600 }}>Verificando sesión...</p>
+                </div>
+            </div>
+        );
+    }
 
     return (
         <ProveedorCarrito>
