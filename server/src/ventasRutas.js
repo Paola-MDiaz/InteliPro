@@ -4,6 +4,7 @@ const { validarTarjeta } = require("./validarTarjeta");
 const { registrarVenta } = require("./ventas");
 const { puede } = require("./permisos");
 const paypal = require("./paypal");
+const { enviarRecibo } = require("./correo");
 
 const ID_FORMA_PAGO_TARJETA = 2;
 const MAX_PRODUCTOS = 30;
@@ -159,7 +160,10 @@ function crearVentas(obtenerBd) {
         const existencia = r.errores.some(m => m.startsWith("Existencia insuficiente"));
         return res.status(422).json({ ok: false, tipo: existencia ? "existencia" : "validacion", error: r.errores.join(". ") });
       }
-      res.status(201).json({ ok: true, comprobante: await armarComprobante(bd, r.venta) });
+      const comprobante = await armarComprobante(bd, r.venta);
+      // El recibo por correo no bloquea ni cancela la compra si falla.
+      const correo = await enviarRecibo(req.usuario.email, comprobante);
+      res.status(201).json({ ok: true, comprobante, correo: correo.enviado });
     } catch (e) { next(e); }
   });
 
