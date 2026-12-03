@@ -1045,3 +1045,99 @@ body,
         background-color: #ffffff !important;
     }
 }
+
+/* =========================================================
+10. CATÁLOGO: BUSCADOR, PÍLDORAS Y CUADRÍCULA DE 5 COLUMNAS
+   ========================================================= */
+.filtros-bar {
+    display: flex;
+    align-items: center;
+    gap: 1rem;
+    flex-wrap: wrap;
+}
+
+.filtros-bar__buscar {
+    max-width: 280px;
+    width: 100%;
+    border-radius: 10px;
+}
+
+.chips-categoria {
+    display: flex;
+    align-items: center;
+    gap: 0.55rem;
+    flex-wrap: wrap;
+}
+
+.chip-cat {
+    appearance: none;
+    padding: 0.45rem 1rem;
+    border-radius: 999px;
+    border: 1px solid #cbd5e1;
+    background-color: var(--surface);
+    color: #334155;
+    font-size: 0.82rem;
+    font-weight: 600;
+    font-family: inherit;
+    cursor: pointer;
+    transition: all 0.15s ease;
+}
+
+    .chip-cat:hover {
+        border-color: var(--primary);
+        color: var(--primary);
+    }
+
+    .chip-cat.active {
+        background-color: var(--primary);
+        border-color: var(--primary);
+        color: #ffffff;
+        font-weight: 700;
+    }
+
+.grid-productos {
+    display: grid;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 1.15rem;
+    align-items: stretch;
+}
+
+@media (max-width: 1180px) {
+    .grid-productos {
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 920px) {
+    .grid-productos {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+}
+
+@media (max-width: 640px) {
+    .grid-productos {
+        grid-template-columns: repeat(2, minmax(0, 1fr));
+    }
+}
+
+.paginacion-bar {
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    gap: 1rem;
+    margin-top: 0.75rem;
+}
+
+.toast-aviso {
+    position: fixed;
+    bottom: 22px;
+    right: 22px;
+    z-index: 2000;
+    background: linear-gradient(135deg, var(--primary-dark) 0%, var(--primary) 100%);
+    color: #ffffff;
+    padding: 0.75rem 1.1rem;
+    border-radius: 12px;
+    font-size: 0.86rem;
+    font-weight: 700;
+    box-shadow: 0 12px 28px rgba(88, 15, 48, 0.35);
+}

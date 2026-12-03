@@ -1,33 +1,20 @@
 const SIN_IMAGEN = '/productos/sin-imagen.svg';
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
-function resolverImagen(producto) {
-    if (!producto || typeof producto !== 'object') return SIN_IMAGEN;
-
-    const raw =
-        producto.imagenUrl ||
-        producto.imagen ||
-        producto.foto ||
-        producto.urlImagen ||
-        producto.img;
-
-    if (typeof raw === 'string' && raw.trim()) {
-        const archivo = raw.split('/').pop().replace(/^p(?=\d+\.)/, '');
-        if (archivo) return `/productos/${archivo}`;
-    }
-
-    const numId = producto.idProducto ?? producto.id ?? producto.codigo;
-    if (typeof numId === 'number' || (typeof numId === 'string' && /^\d+$/.test(numId))) {
-        return `/productos/${numId}.jpg`;
-    }
-
-    return SIN_IMAGEN;
+function resolverImagen(url) {
+    if (!url || typeof url !== 'string') return SIN_IMAGEN;
+    const archivo = url.split('/').pop().replace(/^p(?=\d+\.)/, '');
+    if (!archivo) return SIN_IMAGEN;
+    return `/productos/${archivo}`;
 }
 
 export default function TarjetaProducto({ producto, nombreSucursal, onAgregar, onVerDetalle }) {
-    const agotado = producto.existencia <= 0;
-    const pocasPiezas = !agotado && producto.existencia <= 5;
-    const srcImagen = resolverImagen(producto);
+    if (!producto) return null;
+
+    const existencia = Number(producto.existencia ?? 0);
+    const agotado = existencia <= 0;
+    const pocasPiezas = !agotado && existencia <= 5;
+    const srcImagen = resolverImagen(producto.imagenUrl);
 
     return (
         <article className="tarjeta">
@@ -39,7 +26,7 @@ export default function TarjetaProducto({ producto, nombreSucursal, onAgregar, o
                 )}
                 <img
                     src={srcImagen}
-                    alt={producto.nombre}
+                    alt={producto.nombre || 'Producto'}
                     className="tarjeta__imagen"
                     onError={(e) => {
                         e.currentTarget.onerror = null;
@@ -55,9 +42,11 @@ export default function TarjetaProducto({ producto, nombreSucursal, onAgregar, o
                 </h3>
 
                 <div className="tarjeta__precios">
-                    <span className="tarjeta__precio">{mxn.format(producto.precio)}</span>
+                    <span className="tarjeta__precio">{mxn.format(Number(producto.precio ?? 0))}</span>
                     {producto.precioAnterior && (
-                        <span className="tarjeta__precio-anterior">{mxn.format(producto.precioAnterior)}</span>
+                        <span className="tarjeta__precio-anterior">
+                            {mxn.format(Number(producto.precioAnterior))}
+                        </span>
                     )}
                 </div>
 
@@ -67,7 +56,7 @@ export default function TarjetaProducto({ producto, nombreSucursal, onAgregar, o
                 >
                     {agotado
                         ? `Agotado en ${nombreSucursal || 'sucursal'}`
-                        : `Disponibles en sucursal: ${producto.existencia}`}
+                        : `Disponibles en sucursal: ${existencia}`}
                 </span>
 
                 <span
