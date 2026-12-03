@@ -5,6 +5,8 @@ const CarritoContexto = createContext(null);
 const STORAGE_KEY = 'intelipro_carrito_api_v1';
 const TIENDA_KEY = 'intelipro_tienda_id_v1';
 const COMPROBANTE_KEY = 'intelipro_ultimo_comprobante_v1';
+const ENTREGA_KEY = 'intelipro_entrega_actual_v1';
+const ENTREGAS_FOLIO_KEY = 'intelipro_entregas_por_folio_v1';
 
 const centavos = (x) => Math.round(Number(x || 0) * 100);
 const pesos = (c) => c / 100;
@@ -31,6 +33,21 @@ export function ProveedorCarrito({ children }) {
         return Array.isArray(lista) ? lista : [];
     });
 
+    const [tipoEntrega, setTipoEntrega] = useState(() => {
+        const guardado = leerJsonStorage(localStorage, ENTREGA_KEY, null);
+        return guardado?.tipoEntrega === 'envio' ? 'envio' : 'pickup';
+    });
+
+    const [direccionEnvio, setDireccionEnvio] = useState(() => {
+        const guardado = leerJsonStorage(localStorage, ENTREGA_KEY, null);
+        return typeof guardado?.direccionEnvio === 'string' ? guardado.direccionEnvio : '';
+    });
+
+    const [entregasPorFolio, setEntregasPorFolio] = useState(() => {
+        const mapa = leerJsonStorage(localStorage, ENTREGAS_FOLIO_KEY, {});
+        return mapa && typeof mapa === 'object' ? mapa : {};
+    });
+
     const [ultimaVenta, setUltimaVenta] = useState(() =>
         leerJsonStorage(sessionStorage, COMPROBANTE_KEY, null)
     );
@@ -48,7 +65,7 @@ export function ProveedorCarrito({ children }) {
                 }
             })
             .catch(() => {
-                // Si aún no hay sesión activa en /login, se cargará al entrar al catálogo/carrito
+                // Se cargará al iniciar sesión
             });
         return () => {
             activo = false;
@@ -70,6 +87,25 @@ export function ProveedorCarrito({ children }) {
             // Ignorar errores de cuota
         }
     }, [tiendaSeleccionada]);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(
+                ENTREGA_KEY,
+                JSON.stringify({ tipoEntrega, direccionEnvio })
+            );
+        } catch {
+            // Ignorar errores de cuota
+        }
+    }, [tipoEntrega, direccionEnvio]);
+
+    useEffect(() => {
+        try {
+            localStorage.setItem(ENTREGAS_FOLIO_KEY, JSON.stringify(entregasPorFolio));
+        } catch {
+            // Ignorar errores de cuota
+        }
+    }, [entregasPorFolio]);
 
     useEffect(() => {
         try {
@@ -178,12 +214,36 @@ export function ProveedorCarrito({ children }) {
     const vaciarCarrito = () => setItems([]);
 
     const completarCompra = (comprobante) => {
-        setUltimaVenta(comprobante);
+        const infoEntrega = {
+            tipoEntrega,
+            direccionEnvio: tipoEntrega === 'envio' ? direccionEnvio.trim() : '',
+        };
+
+        const comprobanteConEntrega = {
+            ...comprobante,
+            entrega: infoEntrega,
+        };
+
+        if (comprobante?.folio) {
+            setEntregasPorFolio((prev) => ({
+                ...prev,
+                [comprobante.folio]: infoEntrega,
+            }));
+        }
+
+        setUltimaVenta(comprobanteConEntrega);
         vaciarCarrito();
         mostrarNotificacion(
             `Compra confirmada (${comprobante.folio})`,
-            `Recolección en ${comprobante.tienda}`
+            tipoEntrega === 'envio'
+                ? `Envío a domicilio desde ${comprobante.tienda}`
+                : `Recolección en ${comprobante.tienda}`
         );
+    };
+
+    const obtenerEntregaDeFolio = (folio) => {
+        if (!folio) return { tipoEntrega: 'pickup', direccionEnvio: '' };
+        return entregasPorFolio[folio] || { tipoEntrega: 'pickup', direccionEnvio: '' };
     };
 
     const totalArticulos = items.reduce((acc, i) => acc + i.cantidad, 0);
@@ -212,6 +272,11 @@ export function ProveedorCarrito({ children }) {
                 eliminarProducto,
                 vaciarCarrito,
                 completarCompra,
+                tipoEntrega,
+                setTipoEntrega,
+                direccionEnvio,
+                setDireccionEnvio,
+                obtenerEntregaDeFolio,
                 totalArticulos,
                 subtotal,
                 impuesto,

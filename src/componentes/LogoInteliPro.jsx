@@ -1,43 +1,42 @@
 import { useState } from 'react';
 
-export default function LogoInteliPro({ size = 38 }) {
-    const [falloImg, setFalloImg] = useState(false);
+export default function LogoInteliPro({ size = 34 }) {
+    const [fallo, setFallo] = useState(false);
 
-    if (falloImg) {
+    if (!fallo) {
         return (
-            <span
-                aria-hidden="true"
+            <img
+                src="/productos/logo.png"
+                alt="InteliPro"
                 style={{
                     width: `${size}px`,
                     height: `${size}px`,
-                    borderRadius: '10px',
-                    background: 'linear-gradient(135deg, #580f30 0%, #72143e 100%)',
-                    color: '#ffffff',
-                    display: 'inline-flex',
-                    alignItems: 'center',
-                    justifyContent: 'center',
-                    fontWeight: 800,
-                    fontSize: `${Math.round(size * 0.42)}px`,
-                    letterSpacing: '-0.03em',
-                    flexShrink: 0,
+                    objectFit: 'contain',
+                    display: 'block',
+                    borderRadius: '6px',
                 }}
-            >
-                IP
-            </span>
+                onError={() => setFallo(true)}
+            />
         );
     }
 
     return (
-        <img
-            src="/logo-intelipro.png"
-            alt="InteliPro"
-            onError={() => setFalloImg(true)}
+        <div
             style={{
                 width: `${size}px`,
                 height: `${size}px`,
-                objectFit: 'contain',
+                borderRadius: '8px',
+                background: '#72143e',
+                color: '#ffffff',
+                fontWeight: 800,
+                fontSize: `${Math.round(size * 0.42)}px`,
+                display: 'inline-flex',
+                alignItems: 'center',
+                justifyContent: 'center',
                 flexShrink: 0,
             }}
-        />
+        >
+            IP
+        </div>
     );
 }

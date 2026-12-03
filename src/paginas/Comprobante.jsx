@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { api } from '../api';
+import LogoInteliPro from '../componentes/LogoInteliPro';
 import { useCarrito } from '../estado/carrito';
 
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
@@ -17,7 +18,8 @@ function formatearFechaIso(iso) {
 
 export default function Comprobante() {
     const { folio } = useParams();
-    const { ultimaVenta, setUltimaVenta } = useCarrito();
+    const { ultimaVenta, setUltimaVenta, obtenerEntregaDeFolio } = useCarrito();
+    const [logoFallo, setLogoFallo] = useState(false);
 
     const [comprobante, setComprobante] = useState(() => {
         if (folio && ultimaVenta?.folio === folio) return ultimaVenta;
@@ -87,6 +89,9 @@ export default function Comprobante() {
         );
     }
 
+    const entrega = comprobante.entrega || obtenerEntregaDeFolio(comprobante.folio);
+    const esEnvio = entrega?.tipoEntrega === 'envio';
+
     return (
         <div className="page-section">
             <div className="page-header">
@@ -118,11 +123,16 @@ export default function Comprobante() {
                     }}
                 >
                     <div style={{ display: 'flex', alignItems: 'center', gap: '0.75rem' }}>
-                        <img
-                            src="/logo-intelipro.png"
-                            alt="InteliPro"
-                            style={{ width: '54px', height: '54px', objectFit: 'contain' }}
-                        />
+                        {!logoFallo ? (
+                            <img
+                                src="/productos/logo.png"
+                                alt="InteliPro"
+                                style={{ width: '56px', height: '56px', objectFit: 'contain' }}
+                                onError={() => setLogoFallo(true)}
+                            />
+                        ) : (
+                            <LogoInteliPro size={48} />
+                        )}
                         <div>
                             <strong style={{ fontSize: '1.15rem', color: '#72143e' }}>InteliPro</strong>
                             <div className="text-muted" style={{ fontSize: '0.8rem' }}>
@@ -153,11 +163,20 @@ export default function Comprobante() {
                         <strong>Cliente:</strong> {comprobante.cliente}
                     </div>
                     <div>
-                        <strong>Sucursal de recolección:</strong> {comprobante.tienda}
+                        <strong>{esEnvio ? 'Sucursal de despacho:' : 'Sucursal de recolección:'}</strong>{' '}
+                        {comprobante.tienda}
                     </div>
                     <div>
-                        <strong>Modalidad:</strong> Venta en línea · Recolección en tienda
+                        <strong>Modalidad:</strong>{' '}
+                        {esEnvio
+                            ? 'Venta en línea · Envío a domicilio'
+                            : 'Venta en línea · Recolección en tienda (Pickup)'}
                     </div>
+                    {esEnvio && entrega?.direccionEnvio && (
+                        <div>
+                            <strong>Dirección de envío:</strong> {entrega.direccionEnvio}
+                        </div>
+                    )}
                     {comprobante.pago && (
                         <div>
                             <strong>Método de pago:</strong>{' '}

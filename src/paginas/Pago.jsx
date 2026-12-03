@@ -18,6 +18,8 @@ export default function Pago() {
         items,
         tiendaSeleccionada,
         tiendaActualObj,
+        tipoEntrega,
+        direccionEnvio,
         subtotal,
         impuesto,
         total,
@@ -33,13 +35,11 @@ export default function Pago() {
     const [procesando, setProcesando] = useState(false);
     const [error, setError] = useState('');
 
-    // Campos tarjeta de respaldo
     const [titular, setTitular] = useState('');
     const [numero, setNumero] = useState('');
     const [vencimiento, setVencimiento] = useState('');
     const [cvv, setCvv] = useState('');
 
-    // Cargar SDK de PayPal Sandbox si existe VITE_PAYPAL_CLIENT_ID
     useEffect(() => {
         if (!PAYPAL_CLIENT_ID) return;
 
@@ -63,7 +63,6 @@ export default function Pago() {
         }
     }, []);
 
-    // Renderizar botones de PayPal
     useEffect(() => {
         if (metodo !== 'paypal' || !sdkListo || !window.paypal || !paypalContenedorRef.current || items.length === 0) {
             return;
@@ -223,11 +222,14 @@ export default function Pago() {
                         }}
                     >
                         <strong style={{ color: '#72143e' }}>
-                            Recolección en sucursal: {tiendaActualObj.nombre}
+                            {tipoEntrega === 'envio'
+                                ? `Envío a domicilio (despachado desde ${tiendaActualObj.nombre})`
+                                : `Recolección en sucursal (Pickup): ${tiendaActualObj.nombre}`}
                         </strong>
                         <p className="text-muted" style={{ fontSize: '0.84rem', marginTop: '0.2rem' }}>
-                            {tiendaActualObj.direccion}
-                            {tiendaActualObj.ciudad ? ` · ${tiendaActualObj.ciudad}` : ''}
+                            {tipoEntrega === 'envio'
+                                ? `Dirección de entrega: ${direccionEnvio || 'Domicilio registrado por el cliente'}`
+                                : `${tiendaActualObj.direccion}${tiendaActualObj.ciudad ? ` · ${tiendaActualObj.ciudad}` : ''}`}
                         </p>
                     </div>
 
@@ -406,7 +408,7 @@ export default function Pago() {
                     </div>
                     <div className="resumen-fila" style={{ fontSize: '0.82rem' }}>
                         <span>Entrega</span>
-                        <span>Recolección en tienda</span>
+                        <span>{tipoEntrega === 'envio' ? 'Envío a domicilio' : 'Recolección en tienda'}</span>
                     </div>
                     <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.6rem 0' }} />
 
@@ -418,6 +420,12 @@ export default function Pago() {
                         <span>Impuesto (4.3 %)</span>
                         <span>{mxn.format(impuesto)}</span>
                     </div>
+                    {tipoEntrega === 'envio' && (
+                        <div className="resumen-fila">
+                            <span>Costo de envío</span>
+                            <span style={{ color: '#15803d', fontWeight: 600 }}>Gratis ($0.00)</span>
+                        </div>
+                    )}
 
                     <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.75rem 0' }} />
                     <div className="resumen-fila resumen-total" style={{ color: '#72143e' }}>

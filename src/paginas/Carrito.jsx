@@ -5,6 +5,14 @@ import { useCarrito } from '../estado/carrito';
 const SIN_IMAGEN = '/productos/sin-imagen.svg';
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
+function resolverImagen(url) {
+    if (!url || typeof url !== 'string') return SIN_IMAGEN;
+    // Extrae solo el nombre final del archivo (ej. "1.jpg") y lo busca en /productos/
+    const archivo = url.split('/').pop().replace(/^p(?=\d+\.)/, '');
+    if (!archivo) return SIN_IMAGEN;
+    return `/productos/${archivo}`;
+}
+
 export default function Carrito({ sesion }) {
     const {
         tiendas,
@@ -16,6 +24,10 @@ export default function Carrito({ sesion }) {
         cambiarCantidad,
         eliminarProducto,
         vaciarCarrito,
+        tipoEntrega,
+        setTipoEntrega,
+        direccionEnvio,
+        setDireccionEnvio,
         totalArticulos,
         subtotal,
         impuesto,
@@ -23,6 +35,7 @@ export default function Carrito({ sesion }) {
     } = useCarrito();
 
     const [cambiandoSucursal, setCambiandoSucursal] = useState(false);
+    const [avisoDireccion, setAvisoDireccion] = useState('');
     const navigate = useNavigate();
 
     useEffect(() => {
@@ -43,6 +56,15 @@ export default function Carrito({ sesion }) {
 
     const esCliente = rolActual === 'cliente';
 
+    const irAPago = (e) => {
+        if (tipoEntrega === 'envio' && !direccionEnvio.trim()) {
+            e.preventDefault();
+            setAvisoDireccion('Ingresa la dirección completa para el envío a domicilio.');
+            return;
+        }
+        setAvisoDireccion('');
+    };
+
     return (
         <div className="page-section">
             <div className="page-header">
@@ -50,7 +72,7 @@ export default function Carrito({ sesion }) {
                     <h2>
                         Mi Carrito ({totalArticulos} {totalArticulos === 1 ? 'artículo' : 'artículos'})
                     </h2>
-                    <p className="text-muted">Revisa tus productos, sucursal de recolección e importes</p>
+                    <p className="text-muted">Revisa tus productos, modalidad de entrega e importes</p>
                 </div>
                 <div style={{ display: 'flex', gap: '0.75rem', flexWrap: 'wrap' }}>
                     <Link to="/catalogo" className="btn-secundario" style={{ textDecoration: 'none' }}>
@@ -79,7 +101,7 @@ export default function Carrito({ sesion }) {
             ) : (
                 <div className="carrito-layout">
                     <div className="carrito-lista">
-                        <div className="chart-card" style={{ borderLeft: '4px solid #72143e' }}>
+                        <div className="chart-card" style={{ borderLeft: '4px solid #72143e', display: 'grid', gap: '0.85rem' }}>
                             <div
                                 style={{
                                     display: 'flex',
@@ -90,7 +112,11 @@ export default function Carrito({ sesion }) {
                                 }}
                             >
                                 <div>
-                                    <strong>Recolección en tienda: {tiendaActualObj.nombre}</strong>
+                                    <strong>
+                                        {tipoEntrega === 'envio'
+                                            ? `Envío a domicilio desde: ${tiendaActualObj.nombre}`
+                                            : `Recolección en tienda (Pickup): ${tiendaActualObj.nombre}`}
+                                    </strong>
                                     <p className="text-muted" style={{ fontSize: '0.84rem', marginTop: '0.2rem' }}>
                                         {tiendaActualObj.direccion}
                                         {tiendaActualObj.ciudad ? ` · ${tiendaActualObj.ciudad}` : ''}
@@ -106,10 +132,52 @@ export default function Carrito({ sesion }) {
                                 </button>
                             </div>
 
+                            <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
+                                <button
+                                    type="button"
+                                    className={`btn-modo-guinda ${tipoEntrega === 'pickup' ? 'active' : ''}`}
+                                    onClick={() => {
+                                        setTipoEntrega('pickup');
+                                        setAvisoDireccion('');
+                                    }}
+                                >
+                                    Recolección en tienda (Pickup)
+                                </button>
+                                <button
+                                    type="button"
+                                    className={`btn-modo-guinda ${tipoEntrega === 'envio' ? 'active' : ''}`}
+                                    onClick={() => setTipoEntrega('envio')}
+                                >
+                                    Envío a domicilio (Sin costo)
+                                </button>
+                            </div>
+
+                            {tipoEntrega === 'envio' && (
+                                <div style={{ display: 'grid', gap: '0.35rem' }}>
+                                    <label className="text-muted" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
+                                        Dirección de entrega (Calle, número, colonia, ciudad y C.P.):
+                                    </label>
+                                    <input
+                                        type="text"
+                                        className="form-control"
+                                        placeholder="Ej. Calle Hidalgo 45, Col. Centro, León, Gto. C.P. 37000"
+                                        value={direccionEnvio}
+                                        onChange={(e) => {
+                                            setDireccionEnvio(e.target.value);
+                                            if (avisoDireccion) setAvisoDireccion('');
+                                        }}
+                                    />
+                                    {avisoDireccion && (
+                                        <span style={{ color: '#b91c1c', fontSize: '0.8rem', fontWeight: 600 }}>
+                                            {avisoDireccion}
+                                        </span>
+                                    )}
+                                </div>
+                            )}
+
                             {cambiandoSucursal && (
                                 <div
                                     style={{
-                                        marginTop: '0.85rem',
                                         paddingTop: '0.85rem',
                                         borderTop: '1px solid var(--border)',
                                         display: 'grid',
@@ -117,7 +185,7 @@ export default function Carrito({ sesion }) {
                                     }}
                                 >
                                     <label className="text-muted" style={{ fontSize: '0.8rem', fontWeight: 600 }}>
-                                        Selecciona la sucursal de recolección (cambiar de tienda reinicia el carrito):
+                                        Selecciona la sucursal (cambiar de tienda reinicia el carrito):
                                     </label>
                                     <select
                                         className="form-control"
@@ -140,7 +208,7 @@ export default function Carrito({ sesion }) {
                         {items.map((item) => (
                             <div key={item.idProducto} className="carrito-item">
                                 <img
-                                    src={item.imagenUrl || SIN_IMAGEN}
+                                    src={resolverImagen(item.imagenUrl)}
                                     alt={item.nombre}
                                     className="carrito-item__img"
                                     onClick={() => navigate('/catalogo')}
@@ -209,8 +277,13 @@ export default function Carrito({ sesion }) {
                         </div>
                         <div className="resumen-fila" style={{ fontSize: '0.82rem' }}>
                             <span>Entrega</span>
-                            <span>Recolección en tienda</span>
+                            <span>{tipoEntrega === 'envio' ? 'Envío a domicilio' : 'Recolección en tienda'}</span>
                         </div>
+                        {tipoEntrega === 'envio' && direccionEnvio.trim() && (
+                            <div style={{ fontSize: '0.76rem', color: '#475569', marginTop: '0.25rem' }}>
+                                Destino: {direccionEnvio.trim()}
+                            </div>
+                        )}
                         <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.6rem 0' }} />
 
                         <div className="resumen-fila">
@@ -221,6 +294,12 @@ export default function Carrito({ sesion }) {
                             <span>Impuesto (4.3 %)</span>
                             <span>{mxn.format(impuesto)}</span>
                         </div>
+                        {tipoEntrega === 'envio' && (
+                            <div className="resumen-fila">
+                                <span>Costo de envío</span>
+                                <span style={{ color: '#15803d', fontWeight: 600 }}>Gratis ($0.00)</span>
+                            </div>
+                        )}
 
                         <hr style={{ border: 'none', borderTop: '1px solid var(--border)', margin: '0.75rem 0' }} />
                         <div className="resumen-fila resumen-total" style={{ color: '#72143e' }}>
@@ -234,6 +313,7 @@ export default function Carrito({ sesion }) {
                         {esCliente ? (
                             <Link
                                 to="/pago"
+                                onClick={irAPago}
                                 className="btn-guinda-solido"
                                 style={{
                                     display: 'block',

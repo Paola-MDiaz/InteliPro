@@ -7,6 +7,7 @@ export default function Login({ onLoginExitoso }) {
     const [email, setEmail] = useState('');
     const [password, setPassword] = useState('');
     const [mostrarPassword, setMostrarPassword] = useState(false);
+    const [logoFallo, setLogoFallo] = useState(false);
     const [error, setError] = useState('');
     const [cargando, setCargando] = useState(false);
     const navigate = useNavigate();
@@ -48,7 +49,16 @@ export default function Login({ onLoginExitoso }) {
         <div className="login-wrapper">
             <div className="login-card">
                 <div className="login-brand">
-                    <LogoInteliPro size={54} />
+                    {!logoFallo ? (
+                        <img
+                            src="/productos/logo.png"
+                            alt="InteliPro"
+                            style={{ width: '74px', height: '74px', objectFit: 'contain', margin: '0 auto 0.35rem' }}
+                            onError={() => setLogoFallo(true)}
+                        />
+                    ) : (
+                        <LogoInteliPro size={54} />
+                    )}
                     <h1>InteliPro</h1>
                     <p>Sistema Comercial y Gestión Multi-Sucursal</p>
                 </div>

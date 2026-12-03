@@ -3,6 +3,13 @@ import { useEffect } from 'react';
 const SIN_IMAGEN = '/productos/sin-imagen.svg';
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
+function resolverImagen(url) {
+    if (!url || typeof url !== 'string') return SIN_IMAGEN;
+    const archivo = url.split('/').pop().replace(/^p(?=\d+\.)/, '');
+    if (!archivo) return SIN_IMAGEN;
+    return `/productos/${archivo}`;
+}
+
 export default function DetalleProductoModal({ producto, onCerrar, onAgregar }) {
     useEffect(() => {
         if (!producto) return;
@@ -16,6 +23,7 @@ export default function DetalleProductoModal({ producto, onCerrar, onAgregar }) 
     if (!producto) return null;
 
     const agotado = (producto.existencia ?? 0) <= 0;
+    const srcImagen = resolverImagen(producto.imagenUrl);
     const specs = Array.isArray(producto.especificaciones)
         ? producto.especificaciones
         : producto.especificaciones && typeof producto.especificaciones === 'object'
@@ -37,7 +45,7 @@ export default function DetalleProductoModal({ producto, onCerrar, onAgregar }) 
                             </span>
                         )}
                         <img
-                            src={producto.imagenUrl || SIN_IMAGEN}
+                            src={srcImagen}
                             alt={producto.nombre}
                             onError={(e) => {
                                 e.currentTarget.onerror = null;

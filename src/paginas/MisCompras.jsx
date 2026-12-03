@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import { api } from '../api';
+import { useCarrito } from '../estado/carrito';
 
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
@@ -18,6 +19,7 @@ export default function MisCompras() {
     const [ventas, setVentas] = useState([]);
     const [cargando, setCargando] = useState(true);
     const [error, setError] = useState('');
+    const { obtenerEntregaDeFolio } = useCarrito();
 
     useEffect(() => {
         let activo = true;
@@ -69,42 +71,49 @@ export default function MisCompras() {
                 </div>
             ) : (
                 <div style={{ display: 'grid', gap: '1rem' }}>
-                    {ventas.map((v) => (
-                        <div
-                            key={v.folio}
-                            className="chart-card"
-                            style={{
-                                display: 'flex',
-                                justifyContent: 'space-between',
-                                flexWrap: 'wrap',
-                                gap: '1rem',
-                                alignItems: 'center',
-                            }}
-                        >
-                            <div>
-                                <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.25rem' }}>
-                                    <strong style={{ fontSize: '1.05rem', color: '#72143e' }}>Folio {v.folio}</strong>
-                                    <span className="tag-cercania">Recolección en tienda</span>
-                                </div>
-                                <p className="text-muted" style={{ fontSize: '0.84rem' }}>
-                                    Fecha: {formatearFecha(v.fecha)} · Sucursal: <strong>{v.tienda}</strong>
-                                </p>
-                            </div>
+                    {ventas.map((v) => {
+                        const entrega = obtenerEntregaDeFolio(v.folio);
+                        const esEnvio = entrega?.tipoEntrega === 'envio';
 
-                            <div style={{ textAlign: 'right' }}>
-                                <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>
-                                    {mxn.format(v.total)}
+                        return (
+                            <div
+                                key={v.folio}
+                                className="chart-card"
+                                style={{
+                                    display: 'flex',
+                                    justifyContent: 'space-between',
+                                    flexWrap: 'wrap',
+                                    gap: '1rem',
+                                    alignItems: 'center',
+                                }}
+                            >
+                                <div>
+                                    <div style={{ display: 'flex', gap: '0.5rem', alignItems: 'center', marginBottom: '0.25rem' }}>
+                                        <strong style={{ fontSize: '1.05rem', color: '#72143e' }}>Folio {v.folio}</strong>
+                                        <span className="tag-cercania">
+                                            {esEnvio ? 'Envío a domicilio' : 'Recolección en tienda'}
+                                        </span>
+                                    </div>
+                                    <p className="text-muted" style={{ fontSize: '0.84rem' }}>
+                                        Fecha: {formatearFecha(v.fecha)} · Sucursal: <strong>{v.tienda}</strong>
+                                    </p>
                                 </div>
-                                <Link
-                                    to={`/comprobante/${v.folio}`}
-                                    className="btn-guinda-solido"
-                                    style={{ display: 'inline-block', textDecoration: 'none' }}
-                                >
-                                    Ver comprobante
-                                </Link>
+
+                                <div style={{ textAlign: 'right' }}>
+                                    <div style={{ fontSize: '1.15rem', fontWeight: 700, color: '#111827', marginBottom: '0.5rem' }}>
+                                        {mxn.format(v.total)}
+                                    </div>
+                                    <Link
+                                        to={`/comprobante/${v.folio}`}
+                                        className="btn-guinda-solido"
+                                        style={{ display: 'inline-block', textDecoration: 'none' }}
+                                    >
+                                        Ver comprobante
+                                    </Link>
+                                </div>
                             </div>
-                        </div>
-                    ))}
+                        );
+                    })}
                 </div>
             )}
         </div>

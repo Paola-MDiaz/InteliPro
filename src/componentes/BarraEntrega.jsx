@@ -8,6 +8,8 @@ export default function BarraEntrega() {
         tiendaSeleccionada,
         setTiendaSeleccionada,
         tiendaActualObj,
+        tipoEntrega,
+        setTipoEntrega,
     } = useCarrito();
 
     useEffect(() => {
@@ -35,18 +37,36 @@ export default function BarraEntrega() {
                 </strong>
                 <p className="text-muted" style={{ fontSize: '0.82rem', marginTop: '0.15rem' }}>
                     {tiendaActualObj.direccion}
-                    {tiendaActualObj.ciudad ? ` · ${tiendaActualObj.ciudad}` : ''} · Recolección en tienda
+                    {tiendaActualObj.ciudad ? ` · ${tiendaActualObj.ciudad}` : ''} ·{' '}
+                    {tipoEntrega === 'envio' ? 'Envío a domicilio' : 'Recolección en tienda (Pickup)'}
                 </p>
             </div>
 
-            <div style={{ display: 'flex', alignItems: 'center', gap: '0.5rem', flexWrap: 'wrap' }}>
+            <div style={{ display: 'flex', alignItems: 'center', gap: '0.6rem', flexWrap: 'wrap' }}>
+                <div style={{ display: 'flex', gap: '0.35rem' }}>
+                    <button
+                        type="button"
+                        className={`btn-modo-guinda ${tipoEntrega === 'pickup' ? 'active' : ''}`}
+                        onClick={() => setTipoEntrega('pickup')}
+                    >
+                        Pickup
+                    </button>
+                    <button
+                        type="button"
+                        className={`btn-modo-guinda ${tipoEntrega === 'envio' ? 'active' : ''}`}
+                        onClick={() => setTipoEntrega('envio')}
+                    >
+                        Envío
+                    </button>
+                </div>
+
                 <label htmlFor="selector-tienda-catalogo" className="text-muted" style={{ fontSize: '0.82rem', fontWeight: 600 }}>
-                    Cambiar tienda:
+                    Tienda:
                 </label>
                 <select
                     id="selector-tienda-catalogo"
                     className="form-control"
-                    style={{ width: 'auto', minWidth: '240px' }}
+                    style={{ width: 'auto', minWidth: '220px' }}
                     value={tiendaSeleccionada}
                     onChange={(e) => setTiendaSeleccionada(Number(e.target.value))}
                 >

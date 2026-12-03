@@ -1,9 +1,33 @@
 const SIN_IMAGEN = '/productos/sin-imagen.svg';
 const mxn = new Intl.NumberFormat('es-MX', { style: 'currency', currency: 'MXN' });
 
+function resolverImagen(producto) {
+    if (!producto || typeof producto !== 'object') return SIN_IMAGEN;
+
+    const raw =
+        producto.imagenUrl ||
+        producto.imagen ||
+        producto.foto ||
+        producto.urlImagen ||
+        producto.img;
+
+    if (typeof raw === 'string' && raw.trim()) {
+        const archivo = raw.split('/').pop().replace(/^p(?=\d+\.)/, '');
+        if (archivo) return `/productos/${archivo}`;
+    }
+
+    const numId = producto.idProducto ?? producto.id ?? producto.codigo;
+    if (typeof numId === 'number' || (typeof numId === 'string' && /^\d+$/.test(numId))) {
+        return `/productos/${numId}.jpg`;
+    }
+
+    return SIN_IMAGEN;
+}
+
 export default function TarjetaProducto({ producto, nombreSucursal, onAgregar, onVerDetalle }) {
     const agotado = producto.existencia <= 0;
     const pocasPiezas = !agotado && producto.existencia <= 5;
+    const srcImagen = resolverImagen(producto);
 
     return (
         <article className="tarjeta">
@@ -14,7 +38,7 @@ export default function TarjetaProducto({ producto, nombreSucursal, onAgregar, o
                     </span>
                 )}
                 <img
-                    src={producto.imagenUrl || SIN_IMAGEN}
+                    src={srcImagen}
                     alt={producto.nombre}
                     className="tarjeta__imagen"
                     onError={(e) => {
