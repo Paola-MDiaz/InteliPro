@@ -4,12 +4,17 @@
 // vendedor FÍSICO. Recibe un arreglo de productos solicitados y, en UNA SOLA TRANSACCIÓN:
 //   1) descuenta la existencia de cada producto en la tienda (si alcanza),
 //   2) toma el siguiente folio consecutivo (colección contadores),
-//   3) registra la venta con su detalle y su comprobante.
+//   3) registra la venta con su detalle y su comprobante,
+//   4) guarda un movimiento de inventario por cada producto (histórico) y, si se paga con tarjeta del
+//      banco simulado, descuenta el saldo de la tarjeta.
 // Si algo falla (por ejemplo, un producto sin existencia), no se guarda NADA: ni el descuento
 // de los demás productos ni el folio.
 // =====================================================================
 
 class ErrorDeVenta extends Error {}
+
+// Base de datos aparte que simula al banco (colección tarjetas con el saldo de cada cliente)
+const NOMBRE_BANCO = process.env.BANCO_DB || "bancoSimulado";
 
 const centavos = x => Math.round(x * 100);
 const pesos = c => c / 100;
@@ -76,24 +81,42 @@ async function registrarVenta(bd, datos, opciones = {}) {
     await sesion.withTransaction(async () => {
       const ahora = new Date();
       const detalles = [];
+      const movimientos = [];
       let totalCentavos = 0;
 
       for (const [idProducto, cantidad] of solicitados) {
         const p = productos.get(idProducto);
-        // Descuenta SOLO si alcanza la existencia (la condición y el descuento son una sola operación)
-        const r = await bd.collection("inventario").updateOne(
+        // Descuenta SOLO si alcanza la existencia (la condición y el descuento son una sola operación).
+        // findOneAndUpdate devuelve el documento ya descontado: de ahí sale la existencia "después".
+        const r = await bd.collection("inventario").findOneAndUpdate(
           { idTienda, idProducto, existencia: { $gte: cantidad } },
           { $inc: { existencia: -cantidad }, $set: { fechaActualizacion: ahora } },
-          { session: sesion });
-        if (r.matchedCount === 0) {
+          { session: sesion, returnDocument: "after" });
+        const inventario = r && r.value !== undefined ? r.value : r;
+        if (!inventario) {
           const inv = await bd.collection("inventario").findOne({ idTienda, idProducto }, { session: sesion });
           throw new ErrorDeVenta("Existencia insuficiente de '" + p.nombre + "' en la tienda " + idTienda +
             ": se solicitan " + cantidad + " y hay " + (inv ? inv.existencia : 0));
         }
+        movimientos.push({ idTienda, idProducto, tipo: "venta", cantidad: -cantidad,
+                           existenciaAntes: inventario.existencia + cantidad, existenciaDespues: inventario.existencia, fecha: ahora });
         const subtotal = pesos(centavos(p.precio) * cantidad);
         totalCentavos += centavos(p.precio) * cantidad;
         detalles.push({ idDetalle: detalles.length + 1, idProducto, nombreProducto: p.nombre,
                         cantidad, precioUnitario: p.precio, subtotal });
+      }
+
+      // Pago con tarjeta del banco simulado: descuenta el saldo SOLO si alcanza (misma idea que la existencia)
+      let saldoRestante = null;
+      if (datos.tarjetaBanco) {
+        const aCobrar = centavos(datos.extra.total);
+        const t = await clienteMongo.db(NOMBRE_BANCO).collection("tarjetas").findOneAndUpdate(
+          { _id: datos.tarjetaBanco.idTarjeta, saldoCentavos: { $gte: aCobrar } },
+          { $inc: { saldoCentavos: -aCobrar } },
+          { session: sesion, returnDocument: "after" });
+        const tarjeta = t && t.value !== undefined ? t.value : t;
+        if (!tarjeta) throw new ErrorDeVenta("Saldo insuficiente en la tarjeta");
+        saldoRestante = pesos(tarjeta.saldoCentavos);
       }
 
       // Siguiente folio consecutivo (si la transacción se cancela, el folio también se revierte)
@@ -107,7 +130,11 @@ async function registrarVenta(bd, datos, opciones = {}) {
       if (canal === "Fisico") venta.idEmpleado = idEmpleado;
       await bd.collection("venta").insertOne(venta, { session: sesion });
 
-      resultado = { venta, tienda, formaPago, vendedor };
+      // Histórico de inventario: un movimiento por producto vendido, ligado al folio
+      for (const m of movimientos) m.idVenta = idVenta;
+      await bd.collection("movimientoInventario").insertMany(movimientos, { session: sesion });
+
+      resultado = { venta, tienda, formaPago, vendedor, saldoRestante };
     });
   } catch (e) {
     if (e instanceof ErrorDeVenta) return { ok: false, errores: [e.message] };
@@ -115,7 +142,7 @@ async function registrarVenta(bd, datos, opciones = {}) {
   } finally {
     await sesion.endSession();
   }
-  return { ok: true, venta: resultado.venta, comprobante: formatearComprobante(resultado) };
+  return { ok: true, venta: resultado.venta, saldoRestante: resultado.saldoRestante, comprobante: formatearComprobante(resultado) };
 }
 
 // Texto del comprobante para imprimir o mostrar al cliente

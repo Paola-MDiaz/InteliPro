@@ -48,10 +48,12 @@ async function generarEstadisticas(bd, periodo, opciones = {}) {
   const categorias = await bd.collection("categoria").find({}).toArray();
   const productos = await bd.collection("producto").find({}).toArray();
   const empleados = await bd.collection("empleado").find({}).toArray();
+  const formasPago = await bd.collection("formaPago").find({}).toArray();
   const zonaDe = new Map(ciudades.map(c => [c.idCiudad, c.zona]));
   const categoriaDe = new Map(categorias.map(c => [c.idCategoria, c.nombre]));
   const productoDe = new Map(productos.map(p => [p.idProducto, p]));
   const empleadoDe = new Map(empleados.map(e => [e.idEmpleado, e]));
+  const formaPagoDe = new Map(formasPago.map(f => [f.idFormaPago, f.nombre]));
 
   // 1) Ventas por tienda: cantidad, monto, promedio, mayor y menor (aggregate con $sum, $avg, $max y $min)
   const porTienda = new Map((await bd.collection("venta").aggregate([
@@ -76,7 +78,13 @@ async function generarEstadisticas(bd, periodo, opciones = {}) {
     { $group: { _id: { idTienda: "$idTienda", idEmpleado: "$idEmpleado" }, ventas: { $sum: 1 }, monto: { $sum: "$monto" } } }
   ]).toArray();
 
-  // 4) Cada venta del periodo, para el impuesto por venta
+  // 4) Ventas por tienda y forma de pago: cantidad y monto (estadística por método de pago)
+  const porFormaPago = await bd.collection("venta").aggregate([
+    { $match: { fechaVenta: rango } },
+    { $group: { _id: { idTienda: "$idTienda", idFormaPago: "$idFormaPago" }, ventas: { $sum: 1 }, monto: { $sum: "$monto" } } }
+  ]).toArray();
+
+  // 5) Cada venta del periodo, para el impuesto por venta
   const ventas = await bd.collection("venta").find({ fechaVenta: rango }).sort({ idVenta: 1 }).toArray();
 
   const ahora = new Date();
@@ -103,6 +111,12 @@ async function generarEstadisticas(bd, periodo, opciones = {}) {
       return { idEmpleado: x._id.idEmpleado, nombre: e ? e.nombre + " " + e.apellidos : "(sin datos)", ventas: x.ventas, monto, comision: comisionDe(monto, porcentaje) };
     });
     doc.comisionVendedores = pesos(doc.comisionPorVendedor.reduce((s, l) => s + centavos(l.comision), 0));
+
+    // Ventas por forma de pago (efectivo, tarjeta, etc.) en esta tienda
+    doc.ventasPorFormaPago = porFormaPago.filter(x => x._id.idTienda === t.idTienda)
+      .sort((a, b) => a._id.idFormaPago - b._id.idFormaPago)
+      .map(x => ({ idFormaPago: x._id.idFormaPago, nombre: formaPagoDe.get(x._id.idFormaPago) || "Forma de pago " + x._id.idFormaPago,
+                   ventas: x.ventas, monto: pesos(centavos(x.monto)) }));
 
     // Impuesto por cada venta y total de la tienda
     doc.impuestoPorVenta = ventas.filter(x => x.idTienda === t.idTienda)
@@ -131,13 +145,15 @@ async function generarEstadisticas(bd, periodo, opciones = {}) {
     documentos.push(doc);
   }
 
-  // Si el periodo ya se había generado, se reemplaza (no se duplica)
+  // Si el periodo ya se había generado, se reemplaza (no se duplica). replaceOne con upsert es UNA operación
+  // por tienda: o queda el documento nuevo o queda el anterior, nunca el periodo vacío.
   const col = bd.collection("estadisticas");
-  const borrar = { "periodo.tipo": periodo.tipo, "periodo.inicio": periodo.inicio, "periodo.fin": ultimoDia };
-  if (opciones.idTienda !== undefined) borrar.idTienda = opciones.idTienda;
-  await col.deleteMany(borrar);
-  if (documentos.length > 0) await col.insertMany(documentos);
+  for (const doc of documentos) {
+    await col.replaceOne({ idTienda: doc.idTienda, "periodo.tipo": periodo.tipo, "periodo.inicio": periodo.inicio, "periodo.fin": ultimoDia },
+                         doc, { upsert: true });
+  }
   return { periodo, documentos };
 }
 
 module.exports = { generarEstadisticas, periodosDelAnio, impuestoDeVenta, comisionDe };
+

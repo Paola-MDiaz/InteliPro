@@ -7,7 +7,8 @@
     "start": "node src/index.js",
     "ping": "node src/ping.js",
     "usuarios": "node scripts/crearUsuarios.js",
-    "imagenes": "node scripts/agregarImagenes.js"
+    "imagenes": "node scripts/agregarImagenes.js",
+    "banco": "node scripts/prepararBanco.js"
   },
   "license": "ISC",
   "dependencies": {

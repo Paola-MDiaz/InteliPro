@@ -6,7 +6,6 @@ const ANIOS = [2024, 2025, 2026, 2027];
 const centavos = x => Math.round(x * 100);
 const pesos = c => c / 100;
 
-
 function leerEntero(valor, min, max) {
   if (valor === undefined || valor === "") return { valor: null };
   if (typeof valor !== "string" || !/^\d{1,6}$/.test(valor)) return { error: true };
@@ -59,30 +58,7 @@ function crearDashboard(obtenerBd) {
       if (idFormaPago !== null) filtroVenta.idFormaPago = idFormaPago;
 
       const bd = await obtenerBd();
-      const etapas = [
-        { $match: filtroVenta },
-        { $unwind: "$detalles" },
-        { $lookup: { from: "producto", localField: "detalles.idProducto", foreignField: "idProducto", as: "p" } },
-        { $addFields: { idCategoria: { $first: "$p.idCategoria" } } }
-      ];
-      if (idCategoria !== null) etapas.push({ $match: { idCategoria } });
-      etapas.push({ $facet: {
-        porVenta: [
-          { $group: { _id: "$idVenta", monto: { $sum: "$detalles.subtotal" }, idTienda: { $first: "$idTienda" },
-                      idEmpleado: { $first: "$idEmpleado" }, idFormaPago: { $first: "$idFormaPago" },
-                      mes: { $first: { $month: "$fechaVenta" } } } },
-          { $sort: { _id: 1 } }
-        ],
-        porCategoria: [
-          { $group: { _id: "$idCategoria", monto: { $sum: "$detalles.subtotal" }, unidades: { $sum: "$detalles.cantidad" } } }
-        ],
-        porProducto: [
-          { $group: { _id: "$detalles.idProducto", monto: { $sum: "$detalles.subtotal" }, unidades: { $sum: "$detalles.cantidad" } } }
-        ]
-      } });
-
-      const [r, categorias, productos, tiendas, ciudades, empleados, formasPago] = await Promise.all([
-        bd.collection("venta").aggregate(etapas).toArray().then(x => x[0]),
+      const [categorias, productos, tiendas, ciudades, empleados, formasPago] = await Promise.all([
         bd.collection("categoria").find({}).sort({ idCategoria: 1 }).toArray(),
         bd.collection("producto").find({}).toArray(),
         bd.collection("tienda").find({}).sort({ idTienda: 1 }).toArray(),
@@ -90,6 +66,35 @@ function crearDashboard(obtenerBd) {
         bd.collection("empleado").find({}).sort({ idEmpleado: 1 }).toArray(),
         bd.collection("formaPago").find({}).sort({ idFormaPago: 1 }).toArray()
       ]);
+
+      // Etapas comunes: filtrar ventas, separar cada línea de detalle y, si hay categoría, dejar solo sus productos
+      const etapas = [{ $match: filtroVenta }, { $unwind: "$detalles" }];
+      if (idCategoria !== null) {
+        const idsDeLaCategoria = productos.filter(p => p.idCategoria === idCategoria).map(p => p.idProducto);
+        etapas.push({ $match: { "detalles.idProducto": { $in: idsDeLaCategoria } } });
+      }
+      // Una fila por venta (suma de sus líneas) y una fila por producto
+      const [ventasAgrupadas, productosAgrupados] = await Promise.all([
+        bd.collection("venta").aggregate([...etapas,
+          { $group: { _id: { idVenta: "$idVenta", idTienda: "$idTienda", idEmpleado: "$idEmpleado", idFormaPago: "$idFormaPago", fecha: "$fechaVenta" },
+                      monto: { $sum: "$detalles.subtotal" } } },
+          { $sort: { "_id.idVenta": 1 } }
+        ]).toArray(),
+        bd.collection("venta").aggregate([...etapas,
+          { $group: { _id: "$detalles.idProducto", monto: { $sum: "$detalles.subtotal" }, unidades: { $sum: "$detalles.cantidad" } } }
+        ]).toArray()
+      ]);
+      // Ventas por categoría: se arma sumando los productos de cada categoría
+      const categoriaDeProducto = new Map(productos.map(p => [p.idProducto, p.idCategoria]));
+      const porCategoriaMap = new Map();
+      for (const x of productosAgrupados) {
+        const cat = categoriaDeProducto.get(x._id);
+        const g = porCategoriaMap.get(cat) || { monto: 0, unidades: 0 };
+        g.monto += centavos(x.monto); g.unidades += x.unidades;
+        porCategoriaMap.set(cat, g);
+      }
+      const r = { porCategoria: [...porCategoriaMap.entries()].map(([cat, g]) => ({ _id: cat, monto: pesos(g.monto), unidades: g.unidades })),
+                  porProducto: productosAgrupados };
 
       const nombreCategoria = new Map(categorias.map(c => [c.idCategoria, c.nombre]));
       const nombreProducto = new Map(productos.map(p => [p.idProducto, p.nombre]));
@@ -99,9 +104,10 @@ function crearDashboard(obtenerBd) {
       const zonaDe = new Map(ciudades.map(c => [c.idCiudad, c.zona]));
       const porcentajeDeTienda = new Map(tiendas.map(t => [t.idTienda, zonaDe.get(t.idCiudad) ? zonaDe.get(t.idCiudad).porcentaje : 0]));
 
-      const filas = (r ? r.porVenta : []).map(v => ({
-        idVenta: v._id, montoC: centavos(v.monto), idTienda: v.idTienda,
-        idEmpleado: v.idEmpleado === undefined ? null : v.idEmpleado, idFormaPago: v.idFormaPago, mes: v.mes }));
+      const filas = ventasAgrupadas.map(v => ({
+        idVenta: v._id.idVenta, montoC: centavos(v.monto), idTienda: v._id.idTienda,
+        idEmpleado: v._id.idEmpleado === undefined ? null : v._id.idEmpleado, idFormaPago: v._id.idFormaPago,
+        mes: new Date(v._id.fecha).getUTCMonth() + 1 }));
       const totalC = filas.reduce((s, f) => s + f.montoC, 0);
       const n = filas.length;
 
