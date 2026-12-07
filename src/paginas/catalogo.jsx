@@ -8,6 +8,7 @@ import { useCarrito } from '../estado/carrito';
 export default function Catalogo() {
     const [categorias, setCategorias] = useState([]);
     const [categoriaActiva, setCategoriaActiva] = useState('');
+    const [disponibilidad, setDisponibilidad] = useState('');
     const [busqueda, setBusqueda] = useState('');
     const [pagina, setPagina] = useState(1);
 
@@ -56,6 +57,7 @@ export default function Catalogo() {
         pagina: String(pagina),
     });
     if (categoriaActiva) params.set('categoria', String(categoriaActiva));
+    if (disponibilidad) params.set('disponibilidad', disponibilidad);
     if (busqueda.trim()) params.set('buscar', busqueda.trim());
     const claveConsulta = params.toString();
 
@@ -124,6 +126,19 @@ export default function Catalogo() {
                         setPagina(1);
                     }}
                 />
+                <select
+                    className="form-control"
+                    style={{ maxWidth: '210px' }}
+                    value={disponibilidad}
+                    onChange={(e) => {
+                        setDisponibilidad(e.target.value);
+                        setPagina(1);
+                    }}
+                >
+                    <option value="">Todos (disponibilidad)</option>
+                    <option value="disponible">Solo disponibles</option>
+                    <option value="agotado">Solo agotados</option>
+                </select>
                 <span className="text-muted" style={{ fontSize: '0.86rem' }}>
                     {cargando ? 'Cargando...' : `${totalProductos} productos encontrados`}
                 </span>

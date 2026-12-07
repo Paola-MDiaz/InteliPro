@@ -29,6 +29,11 @@ export default function Comprobante() {
     const [cargando, setCargando] = useState(Boolean(folio));
     const [error, setError] = useState('');
 
+    const [enviandoCorreo, setEnviandoCorreo] = useState(false);
+    const [estadoCorreo, setEstadoCorreo] = useState(() =>
+        ultimaVenta?.correoEnviado ? 'Comprobante enviado al correo electrónico registrado del cliente.' : ''
+    );
+
     useEffect(() => {
         if (!folio) {
             setComprobante(ultimaVenta || null);
@@ -64,6 +69,22 @@ export default function Comprobante() {
             activo = false;
         };
     }, [folio]);
+
+    const manejarEnviarCorreo = async () => {
+        if (!comprobante?.folio) return;
+        setEnviandoCorreo(true);
+        setEstadoCorreo('');
+        try {
+            await api(`/ventas/${encodeURIComponent(comprobante.folio)}/correo`, {
+                method: 'POST',
+            });
+            setEstadoCorreo('Comprobante enviado correctamente al correo electrónico del cliente.');
+        } catch (err) {
+            setEstadoCorreo(`Error: ${err.message || 'No se pudo enviar el correo.'}`);
+        } finally {
+            setEnviandoCorreo(false);
+        }
+    };
 
     if (cargando) {
         return (
@@ -103,11 +124,39 @@ export default function Comprobante() {
                     <Link to="/mis-compras" className="btn-secundario" style={{ textDecoration: 'none' }}>
                         Mis compras
                     </Link>
+                    <button
+                        type="button"
+                        className="btn-secundario"
+                        disabled={enviandoCorreo}
+                        onClick={manejarEnviarCorreo}
+                    >
+                        {enviandoCorreo ? 'Enviando correo...' : 'Enviar por correo'}
+                    </button>
                     <button type="button" className="btn-guinda-solido" onClick={() => window.print()}>
                         Imprimir comprobante
                     </button>
                 </div>
             </div>
+
+            {estadoCorreo && (
+                <div
+                    role="status"
+                    style={{
+                        maxWidth: '680px',
+                        margin: '0 auto 1rem auto',
+                        width: '100%',
+                        background: estadoCorreo.startsWith('Error:') ? '#fef2f2' : '#ecfdf5',
+                        color: estadoCorreo.startsWith('Error:') ? '#991b1b' : '#065f46',
+                        border: `1px solid ${estadoCorreo.startsWith('Error:') ? '#fecaca' : '#a7f3d0'}`,
+                        padding: '0.75rem 1rem',
+                        borderRadius: '8px',
+                        fontSize: '0.86rem',
+                        fontWeight: 600,
+                    }}
+                >
+                    {estadoCorreo}
+                </div>
+            )}
 
             <div className="chart-card" style={{ maxWidth: '680px', margin: '0 auto', width: '100%' }}>
                 <div
@@ -183,6 +232,12 @@ export default function Comprobante() {
                             {comprobante.pago.last4
                                 ? `${comprobante.pago.marca} terminación ****${comprobante.pago.last4}`
                                 : comprobante.pago.marca}
+                        </div>
+                    )}
+                    {typeof comprobante.saldoRestante === 'number' && (
+                        <div style={{ color: '#15803d', marginTop: '0.2rem' }}>
+                            <strong>Saldo disponible en tarjeta después de la compra:</strong>{' '}
+                            {mxn.format(comprobante.saldoRestante)}
                         </div>
                     )}
                 </div>

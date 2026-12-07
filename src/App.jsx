@@ -14,12 +14,13 @@ import Dashboard from './paginas/Dashboard';
 function RutaPorRol({ sesion, rolesPermitidos, children }) {
     if (!sesion) return <Navigate to="/login" replace />;
     if (rolesPermitidos && !rolesPermitidos.includes(sesion.rol)) {
-        return <Navigate to={sesion.inicio || '/dashboard'} replace />;
+        const rutaSegura = sesion.rol === 'cliente' ? '/catalogo' : (sesion.inicio || '/dashboard');
+        return <Navigate to={rutaSegura} replace />;
     }
     return children;
 }
 
-function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
+function ContenidoApp({ sesion, cerrarSesion, setSesion, bienvenida, cerrarBienvenida }) {
     const { totalArticulos, notificacion, setNotificacion } = useCarrito();
 
     if (!sesion) {
@@ -30,6 +31,8 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
             </Routes>
         );
     }
+
+    const puedeVerEstadisticas = ['vendedor', 'gerente', 'administrativo'].includes(sesion.rol);
 
     return (
         <div className="app-shell">
@@ -74,9 +77,11 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
                             </NavLink>
                         )}
 
-                        <NavLink to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
-                            {sesion.rol === 'cliente' ? 'Mi resumen' : 'Estadísticas'}
-                        </NavLink>
+                        {puedeVerEstadisticas && (
+                            <NavLink to="/dashboard" className={({ isActive }) => `nav-link ${isActive ? 'active' : ''}`}>
+                                Estadísticas
+                            </NavLink>
+                        )}
                     </nav>
                 </div>
 
@@ -92,6 +97,44 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
             </header>
 
             <main className="main-container">
+                {bienvenida && (
+                    <div
+                        role="status"
+                        style={{
+                            background: '#fdf2f8',
+                            border: '1px solid #fbcfe8',
+                            borderLeft: '4px solid #72143e',
+                            color: '#72143e',
+                            padding: '0.75rem 1rem',
+                            borderRadius: '10px',
+                            marginBottom: '1rem',
+                            display: 'flex',
+                            justifyContent: 'space-between',
+                            alignItems: 'center',
+                            gap: '0.75rem',
+                        }}
+                    >
+                        <span>
+                            <strong>¡Bienvenido(a), {sesion.nombre}!</strong> Has iniciado sesión como{' '}
+                            <strong>{sesion.rol}</strong>.
+                        </span>
+                        <button
+                            type="button"
+                            onClick={cerrarBienvenida}
+                            style={{
+                                background: 'transparent',
+                                border: 'none',
+                                color: '#72143e',
+                                cursor: 'pointer',
+                                fontWeight: 700,
+                                fontSize: '0.95rem',
+                            }}
+                        >
+                            ✕
+                        </button>
+                    </div>
+                )}
+
                 <Routes>
                     <Route
                         path="/catalogo"
@@ -144,7 +187,7 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
                     <Route
                         path="/dashboard"
                         element={
-                            <RutaPorRol sesion={sesion} rolesPermitidos={['cliente', 'vendedor', 'gerente', 'administrativo']}>
+                            <RutaPorRol sesion={sesion} rolesPermitidos={['vendedor', 'gerente', 'administrativo']}>
                                 <Dashboard sesion={sesion} />
                             </RutaPorRol>
                         }
@@ -153,7 +196,7 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
                         path="*"
                         element={
                             <Navigate
-                                to={sesion.inicio || (sesion.rol === 'gerente' || sesion.rol === 'administrativo' ? '/dashboard' : '/catalogo')}
+                                to={sesion.rol === 'cliente' ? '/catalogo' : (sesion.inicio || '/dashboard')}
                                 replace
                             />
                         }
@@ -167,6 +210,7 @@ function ContenidoApp({ sesion, cerrarSesion, setSesion }) {
 export default function App() {
     const [sesion, setSesion] = useState(null);
     const [verificandoSesion, setVerificandoSesion] = useState(true);
+    const [bienvenida, setBienvenida] = useState(false);
 
     useEffect(() => {
         let activo = true;
@@ -188,8 +232,15 @@ export default function App() {
         };
     }, []);
 
+    useEffect(() => {
+        if (!bienvenida) return;
+        const timer = window.setTimeout(() => setBienvenida(false), 6000);
+        return () => window.clearTimeout(timer);
+    }, [bienvenida]);
+
     const manejarLogin = (datosUsuario) => {
         setSesion(datosUsuario);
+        setBienvenida(true);
     };
 
     const cerrarSesion = async () => {
@@ -199,6 +250,7 @@ export default function App() {
             // Limpiar estado local incluso si el servidor ya expiró la sesión
         } finally {
             setSesion(null);
+            setBienvenida(false);
             sessionStorage.removeItem('intelipro_sesion');
         }
     };
@@ -216,7 +268,13 @@ export default function App() {
     return (
         <ProveedorCarrito>
             <BrowserRouter>
-                <ContenidoApp sesion={sesion} cerrarSesion={cerrarSesion} setSesion={manejarLogin} />
+                <ContenidoApp
+                    sesion={sesion}
+                    cerrarSesion={cerrarSesion}
+                    setSesion={manejarLogin}
+                    bienvenida={bienvenida}
+                    cerrarBienvenida={() => setBienvenida(false)}
+                />
             </BrowserRouter>
         </ProveedorCarrito>
     );

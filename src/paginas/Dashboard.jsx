@@ -96,6 +96,12 @@ export default function Dashboard({ sesion }) {
         monto: c.monto,
     }));
 
+    const graficaMetodosPago = (datos?.porMetodoPago || []).map((p) => ({
+        nombre: p.nombre,
+        monto: p.monto,
+        ventas: p.cantidadVentas,
+    }));
+
     const titulosPorRol = {
         cliente: 'Resumen de Mis Compras',
         vendedor: 'Panel de Ventas y Comisiones por Zona',
@@ -338,6 +344,25 @@ export default function Dashboard({ sesion }) {
                                         <YAxis />
                                         <Tooltip formatter={(valor) => mxn.format(valor)} />
                                         <Bar dataKey="monto" fill="#9d174d" radius={[6, 6, 0, 0]} />
+                                    </BarChart>
+                                </ResponsiveContainer>
+                            </div>
+                        </div>
+
+                        <div className="chart-card">
+                            <h3>Ventas por Método de Pago ({anio})</h3>
+                            <div style={{ width: '100%', height: 260 }}>
+                                <ResponsiveContainer>
+                                    <BarChart data={graficaMetodosPago}>
+                                        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+                                        <XAxis dataKey="nombre" />
+                                        <YAxis />
+                                        <Tooltip
+                                            formatter={(valor, name) =>
+                                                name === 'monto' ? [mxn.format(valor), 'Monto'] : [valor, 'Ventas']
+                                            }
+                                        />
+                                        <Bar dataKey="monto" fill="#be185d" radius={[6, 6, 0, 0]} />
                                     </BarChart>
                                 </ResponsiveContainer>
                             </div>
