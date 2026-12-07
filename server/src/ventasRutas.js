@@ -5,6 +5,16 @@ const { registrarVenta } = require("./ventas");
 const { puede } = require("./permisos");
 const paypal = require("./paypal");
 const { enviarRecibo } = require("./correo");
+const crypto = require("crypto");
+
+const NOMBRE_BANCO = process.env.BANCO_DB || "bancoSimulado";
+const hashDeTarjeta = numero => crypto.createHash("sha256").update(String(numero).replace(/[\s-]/g, "")).digest("hex");
+
+// Correo del cliente: se busca en la colección cliente; si no tiene, se usa el de la cuenta
+async function correoDelCliente(bd, idCliente, respaldo) {
+  const cliente = await bd.collection("cliente").findOne({ idCliente });
+  return cliente && cliente.email ? cliente.email : respaldo;
+}
 
 const ID_FORMA_PAGO_TARJETA = 2;
 const MAX_PRODUCTOS = 30;
@@ -118,7 +128,7 @@ function crearVentas(obtenerBd) {
       if (previa) return res.json({ ok: true, repetida: true, comprobante: await armarComprobante(bd, previa) });
 
       const { subtotalC, impuestoC, totalC } = await calcularTotal(bd, productos);
-      let pago, captura = null;
+      let pago, captura = null, tarjetaBanco = null;
       if (paypalOrderId !== undefined) {
         if (typeof paypalOrderId !== "string" || !paypal.configurado()) return res.status(400).json({ ok: false, error: "Pago con PayPal no válido" });
         captura = await paypal.capturarOrden(paypalOrderId);
@@ -131,6 +141,16 @@ function crearVentas(obtenerBd) {
       } else {
         pago = validarTarjeta(tarjeta);
         if (!pago.ok) return res.status(422).json({ ok: false, tipo: "tarjeta", error: pago.error });
+        // El banco simulado: la tarjeta debe existir, ser de este cliente y estar vigente con esos datos
+        const enBanco = await bd.client.db(NOMBRE_BANCO).collection("tarjetas").findOne({ numeroHash: hashDeTarjeta(tarjeta.numero) });
+        if (!enBanco) return res.status(422).json({ ok: false, tipo: "tarjeta", error: "El banco no reconoce esta tarjeta" });
+        if (enBanco.idCliente !== req.usuario.idCliente || enBanco.vencimiento !== tarjeta.vencimiento.trim()) {
+          return res.status(422).json({ ok: false, tipo: "tarjeta", error: "Los datos no coinciden con el titular de la tarjeta" });
+        }
+        if (enBanco.saldoCentavos < totalC) {
+          return res.status(422).json({ ok: false, tipo: "saldo", error: "Saldo insuficiente en la tarjeta" });
+        }
+        tarjetaBanco = { idTarjeta: enBanco._id };
       }
 
       const extra = {
@@ -144,7 +164,7 @@ function crearVentas(obtenerBd) {
       try {
         r = await registrarVenta(bd, {
           idCliente: req.usuario.idCliente, idTienda, idFormaPago: ID_FORMA_PAGO_TARJETA, canal: "En linea",
-          productos: productos.map(p => ({ idProducto: p.idProducto, cantidad: p.cantidad })), extra
+          productos: productos.map(p => ({ idProducto: p.idProducto, cantidad: p.cantidad })), extra, tarjetaBanco
         }, { cliente: bd.client });
       } catch (e) {
         if (captura) await paypal.reembolsar(captura.captureId);
@@ -158,12 +178,14 @@ function crearVentas(obtenerBd) {
       if (!r.ok) {
         if (captura) await paypal.reembolsar(captura.captureId);
         const existencia = r.errores.some(m => m.startsWith("Existencia insuficiente"));
-        return res.status(422).json({ ok: false, tipo: existencia ? "existencia" : "validacion", error: r.errores.join(". ") });
+        const saldo = r.errores.some(m => m.startsWith("Saldo insuficiente"));
+        return res.status(422).json({ ok: false, tipo: existencia ? "existencia" : (saldo ? "saldo" : "validacion"), error: r.errores.join(". ") });
       }
       const comprobante = await armarComprobante(bd, r.venta);
       // El recibo por correo no bloquea ni cancela la compra si falla.
-      const correo = await enviarRecibo(req.usuario.email, comprobante);
-      res.status(201).json({ ok: true, comprobante, correo: correo.enviado });
+      const destino = await correoDelCliente(bd, req.usuario.idCliente, req.usuario.email);
+      const correo = await enviarRecibo(destino, comprobante);
+      res.status(201).json({ ok: true, comprobante, correo: correo.enviado, saldoRestante: r.saldoRestante });
     } catch (e) { next(e); }
   });
 
@@ -186,6 +208,32 @@ function crearVentas(obtenerBd) {
       const venta = await bd.collection("venta").findOne({ idVenta: Number(req.params.folio.slice(2)) });
       if (!venta || !puedeVer(req.usuario, venta)) return res.status(404).json({ ok: false, error: "Comprobante no encontrado" });
       res.json({ ok: true, comprobante: await armarComprobante(bd, venta) });
+    } catch (e) { next(e); }
+  });
+
+  // Reenvía el comprobante al correo del cliente de esa venta (botón "Enviar por correo")
+  router.post("/ventas/:folio/correo", requiereSesion(obtenerBd), async (req, res, next) => {
+    try {
+      if (!/^V-\d{6}$/.test(req.params.folio)) return res.status(400).json({ ok: false, error: "Folio no válido" });
+      const bd = await obtenerBd();
+      const venta = await bd.collection("venta").findOne({ idVenta: Number(req.params.folio.slice(2)) });
+      if (!venta || !puedeVer(req.usuario, venta)) return res.status(404).json({ ok: false, error: "Comprobante no encontrado" });
+      const destino = await correoDelCliente(bd, venta.idCliente, null);
+      const correo = await enviarRecibo(destino, await armarComprobante(bd, venta));
+      if (!correo.enviado) return res.status(502).json({ ok: false, error: "No se pudo enviar el correo" });
+      res.json({ ok: true, correo: true });
+    } catch (e) { next(e); }
+  });
+
+  // Tarjeta del cliente en el banco simulado, con su saldo (para ver el saldo antes y después de comprar)
+  router.get("/tarjetas/mia", requiereSesion(obtenerBd), requiereAccion("venta:crear"), async (req, res, next) => {
+    try {
+      const bd = await obtenerBd();
+      const tarjetas = await bd.client.db(NOMBRE_BANCO).collection("tarjetas")
+        .find({ idCliente: req.usuario.idCliente }, { projection: { _id: 0, marca: 1, last4: 1, titular: 1, vencimiento: 1, saldoCentavos: 1 } })
+        .toArray();
+      res.json({ ok: true, tarjetas: tarjetas.map(t => ({ marca: t.marca, last4: t.last4, titular: t.titular,
+        vencimiento: t.vencimiento, saldo: t.saldoCentavos / 100 })) });
     } catch (e) { next(e); }
   });
 
