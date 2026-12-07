@@ -100,3 +100,21 @@ Flujo con el botón de PayPal (SDK de JS, `intent=capture`, `currency=MXN`):
 4. El pago con `tarjeta` simulada sigue funcionando como respaldo.
 
 Para el SDK, el Client ID (público) lo necesita el front: `https://www.paypal.com/sdk/js?client-id=<CLIENT_ID>&currency=MXN`. Nunca el Secret.
+
+## Fase 7. Banco simulado, histórico de inventario, correo al cliente y filtros
+
+**Pago con tarjeta (ya no es solo validación de formato).** `POST /api/ventas` con `tarjeta` busca la tarjeta en la base `bancoSimulado`
+(colección `tarjetas`), comprueba que sea del cliente de la sesión y que el vencimiento coincida, y descuenta el saldo **dentro de la misma
+transacción** de la venta. Errores 422: `tipo:"tarjeta"` (el banco no la reconoce / no es del titular / formato) y `tipo:"saldo"` (saldo insuficiente).
+Respuesta 201: `{ ok, comprobante, correo, saldoRestante }`.
+
+- `GET /api/tarjetas/mia` (rol cliente): `{ ok, tarjetas:[{ marca, last4, titular, vencimiento, saldo }] }`. Sirve para mostrar el saldo antes y después de comprar.
+- `POST /api/ventas/:folio/correo`: reenvía el comprobante al correo del cliente de esa venta (botón "Enviar por correo"). 200 `{ ok, correo:true }`, 404 si no puede verla, 502 si falla el envío.
+- El correo se envía solo al comprar, al email del cliente (colección `cliente`); si el cliente no tiene, al de la cuenta.
+
+**Catálogo:** `GET /api/productos` acepta `disponibilidad=disponible|agotado` (opcional). Cada producto ya trae `etiqueta` calculada en el servidor.
+
+**Estadísticas guardadas:** cada documento trae también `ventasPorFormaPago: [{ idFormaPago, nombre, ventas, monto }]`.
+
+**Histórico:** cada venta crea un documento por producto en `movimientoInventario`
+(`idVenta, idTienda, idProducto, tipo:"venta", cantidad:-n, existenciaAntes, existenciaDespues, fecha`).
