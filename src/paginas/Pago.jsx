@@ -30,16 +30,14 @@ export default function Pago({ sesion }) {
 
     const [procesando, setProcesando] = useState(false);
     const [error, setError] = useState('');
-
     const [tarjetaBanco, setTarjetaBanco] = useState(null);
-    const [cargandoTarjeta, setCargandoTarjeta] = useState(true);
 
     const [titular, setTitular] = useState(sesion?.nombre || '');
     const [numero, setNumero] = useState('');
     const [vencimiento, setVencimiento] = useState('');
     const [cvv, setCvv] = useState('');
 
-    // Consultar tarjeta y saldo del cliente en bancoSimulado
+    // Obtener datos básicos de referencia para el botón de autocompletado
     useEffect(() => {
         let activo = true;
         api('/tarjetas/mia')
@@ -52,12 +50,7 @@ export default function Pago({ sesion }) {
                     setVencimiento(t.vencimiento || '12/28');
                 }
             })
-            .catch(() => {
-                // Si el cliente no tiene tarjeta registrada, dejar formulario manual
-            })
-            .finally(() => {
-                if (activo) setCargandoTarjeta(false);
-            });
+            .catch(() => { });
         return () => {
             activo = false;
         };
@@ -107,7 +100,6 @@ export default function Pago({ sesion }) {
 
             completarCompra({
                 ...res.comprobante,
-                saldoRestante: res.saldoRestante,
                 correoEnviado: Boolean(res.correo),
             });
             navigate(`/comprobante/${res.comprobante.folio}`, { replace: true });
@@ -170,45 +162,11 @@ export default function Pago({ sesion }) {
                     <div>
                         <h3 style={{ marginBottom: '0.25rem' }}>Pago con tarjeta bancaria</h3>
                         <p className="text-muted" style={{ fontSize: '0.82rem' }}>
-                            Verificación de titular y saldo en línea mediante el banco simulado
+                            Validación de titular y autorización bancaria en línea
                         </p>
                     </div>
 
                     <form onSubmit={pagarConTarjeta} style={{ display: 'grid', gap: '0.85rem' }}>
-                        {!cargandoTarjeta && tarjetaBanco && (
-                            <div
-                                style={{
-                                    background: '#f8fafc',
-                                    border: '1px solid #cbd5e1',
-                                    padding: '0.85rem 1rem',
-                                    borderRadius: '10px',
-                                    display: 'flex',
-                                    justifyContent: 'space-between',
-                                    alignItems: 'center',
-                                    flexWrap: 'wrap',
-                                    gap: '0.5rem',
-                                }}
-                            >
-                                <div style={{ fontSize: '0.85rem' }}>
-                                    <strong>
-                                        {tarjetaBanco.marca} •••• {tarjetaBanco.last4}
-                                    </strong>{' '}
-                                    · Vence {tarjetaBanco.vencimiento}
-                                    <div className="text-muted" style={{ fontSize: '0.78rem' }}>
-                                        Titular registrado: {tarjetaBanco.titular}
-                                    </div>
-                                </div>
-                                <div style={{ textAlign: 'right' }}>
-                                    <span className="text-muted" style={{ fontSize: '0.74rem', display: 'block' }}>
-                                        Saldo disponible antes de comprar
-                                    </span>
-                                    <strong style={{ color: '#15803d', fontSize: '1.05rem' }}>
-                                        {mxn.format(tarjetaBanco.saldo)}
-                                    </strong>
-                                </div>
-                            </div>
-                        )}
-
                         <div style={{ display: 'flex', gap: '0.5rem', flexWrap: 'wrap' }}>
                             <button
                                 type="button"
